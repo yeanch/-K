@@ -1,19 +1,19 @@
 {
-  "updated_at_tw": "2026-12-28 21:16:24 (UTC+8)",
+  "updated_at_tw": "2026-12-28 23:12:29 (UTC+8)",
   "files": {
     "screener_US_mode_a.json": {
       "market": "US",
       "mode": "mode_a",
       "source": "tradingview",
-      "returned": 37,
-      "total_matched": 37
+      "returned": 1,
+      "total_matched": 1
     },
     "screener_US_mode_b.json": {
       "market": "US",
       "mode": "mode_b",
       "source": "tradingview",
-      "returned": 37,
-      "total_matched": 37
+      "returned": 2,
+      "total_matched": 2
     },
     "screener_TW_mode_a.json": {
       "market": "TW",
