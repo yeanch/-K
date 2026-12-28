@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: daily-screener
+  cancel-in-progress: false
+
 jobs:
   update-screener-data:
     runs-on: ubuntu-latest
@@ -41,5 +45,6 @@ jobs:
             echo "No changes to commit."
           else
             git commit -m "chore(screener): update daily post-market JSON snapshots"
+            git pull --rebase origin main
             git push
           fi

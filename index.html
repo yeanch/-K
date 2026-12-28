@@ -821,6 +821,8 @@
       backendOnline: null, // null = checking, true = local FastAPI, false = static offline
       staticDataAvailable: false,
       staticMeta: null,
+      lastAutoQuoteTs: 0,
+      quotesRefreshing: false,
       market: 'TW',
       checklist: { c1: false, c2: false, c3: false, c4: false, c5: false, c6: false },
       images: [], // { mimeType, base64, dataUrl }
@@ -924,6 +926,9 @@
             pill.className = 'hidden sm:inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold shrink-0';
             offlineBanner.classList.add('hidden');
             staticBanner.classList.add('hidden');
+            if (state.watchlist.length > 0) {
+              refreshWatchlistQuotes({ silent: true });
+            }
             return;
           }
         }
@@ -945,7 +950,10 @@
             offlineBanner.classList.add('hidden');
             staticBanner.classList.remove('hidden');
             document.getElementById('scr-static-banner-desc').textContent =
-              `已載入 GitHub Actions 盤後資料（更新時間：${meta.updated_at_tw || '最新'}），可直接在手機端套用條件與預設過濾；若需即時收盤價更新請於本機啟動後端。`;
+              `已載入 GitHub Actions 盤後資料（更新時間：${meta.updated_at_tw || '最新'}），可直接在手機端套用條件過濾，並支援自選股收盤價自動更新。`;
+            if (state.watchlist.length > 0) {
+              refreshWatchlistQuotes({ silent: true });
+            }
             return;
           }
         }
@@ -1039,7 +1047,16 @@
       }
 
       if (tabId === 'dashboard') renderDashboard();
-      if (tabId === 'watchlist') renderWatchlist();
+      if (tabId === 'watchlist') {
+        renderWatchlist();
+        if (
+          state.watchlist.length > 0 &&
+          (state.backendOnline === true || state.staticDataAvailable) &&
+          Date.now() - state.lastAutoQuoteTs > 60000
+        ) {
+          refreshWatchlistQuotes({ silent: true });
+        }
+      }
       if (tabId === 'journal') renderJournal();
       if (scrollTop) window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -1987,64 +2004,108 @@
       return s;
     }
 
-    async function refreshWatchlistQuotes() {
+    async function refreshWatchlistQuotes(options = {}) {
+      const silent = Boolean(options && options.silent);
+      if (state.quotesRefreshing) return;
       if (state.watchlist.length === 0) {
-        showToast('目前自選清單為空，無需更新', 'warn');
+        if (!silent) showToast('目前自選清單為空，無需更新', 'warn');
         return;
       }
-      if (state.backendOnline === false) {
-        showToast('目前為離線靜態模式，請在本機啟動後端以更新收盤價', 'warn');
+      if (state.backendOnline === false && !state.staticDataAvailable) {
+        if (!silent) showToast('目前為離線靜態模式，請在本機啟動後端以更新收盤價', 'warn');
         return;
       }
 
+      state.quotesRefreshing = true;
       const btn = document.getElementById('btn-refresh-quotes');
-      const originalHtml = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = `<svg class="animate-spin h-3.5 w-3.5 text-emerald-300" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>更新中...</span>`;
+      const originalHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<svg class="animate-spin h-3.5 w-3.5 text-emerald-300" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>更新中...</span>`;
+      }
 
       try {
-        const items = state.watchlist.map(w => ({ market: w.market, symbol: w.symbol }));
-        const res = await fetch('/api/quotes', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ items })
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const quoteMap = data.quotes || {};
-
         let updatedCount = 0;
-        state.watchlist.forEach(w => {
-          const norm = normalizeSymbolClient(w.symbol, w.market);
-          const q = quoteMap[`${w.market}:${norm}`];
-          if (q) {
-            w.lastPrice = q.close;
-            w.lastChangePct = q.change_pct;
-            w.lastUpdated = data.updated_at;
-            w.lastSource = q.source;
-            w.tvSymbol = q.tv_symbol || w.tvSymbol;
-            updatedCount++;
-          }
-        });
+        let sourceLabel = '';
+        let updatedAt = '';
 
+        if (state.backendOnline === false && state.staticDataAvailable) {
+          // Static snapshot mode (GitHub Actions + Netlify mobile)
+          const sRes = await fetch('./data/quotes_snapshot.json', { cache: 'no-store' });
+          if (!sRes.ok) throw new Error(`讀取每日報價快照失敗 (${sRes.status})`);
+          const snap = await sRes.json();
+          const qMap = snap.quotes || {};
+          updatedAt = snap.updated_at_tw || '';
+          sourceLabel = '每日靜態快照';
+
+          state.watchlist.forEach(w => {
+            const norm = normalizeSymbolClient(w.symbol, w.market);
+            const entry = qMap[`${w.market}:${norm}`];
+            if (Array.isArray(entry) && entry.length >= 2) {
+              w.lastPrice = entry[0];
+              w.lastChangePct = entry[1];
+              w.lastUpdated = updatedAt;
+              w.lastSource = 'static_snapshot';
+              if (entry[2]) w.tvSymbol = entry[2];
+              updatedCount++;
+            }
+          });
+        } else {
+          // Local FastAPI real-time quotes
+          const items = state.watchlist.map(w => ({ market: w.market, symbol: w.symbol }));
+          const res = await fetch('/api/quotes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const quoteMap = data.quotes || {};
+          updatedAt = data.updated_at || '';
+          sourceLabel = data.source || 'tradingview';
+
+          state.watchlist.forEach(w => {
+            const norm = normalizeSymbolClient(w.symbol, w.market);
+            const q = quoteMap[`${w.market}:${norm}`];
+            if (q) {
+              w.lastPrice = q.close;
+              w.lastChangePct = q.change_pct;
+              w.lastUpdated = updatedAt;
+              w.lastSource = q.source;
+              w.tvSymbol = q.tv_symbol || w.tvSymbol;
+              updatedCount++;
+            }
+          });
+        }
+
+        state.lastAutoQuoteTs = Date.now();
         localStorage.setItem(KEYS.WATCHLIST, JSON.stringify(state.watchlist));
         renderWatchlist();
         renderWidgetView();
 
         const statusEl = document.getElementById('watchlist-quote-status');
-        statusEl.classList.remove('hidden');
-        statusEl.textContent = `已更新 ${updatedCount} / ${state.watchlist.length} 檔最新收盤價（資料來源：${data.source}｜更新時間：${data.updated_at}）`;
-        showToast(`已更新 ${updatedCount} 檔自選收盤價`);
+        if (statusEl) {
+          statusEl.classList.remove('hidden');
+          statusEl.textContent = `已${silent ? '自動' : ''}更新 ${updatedCount} / ${state.watchlist.length} 檔最新收盤價（資料來源：${sourceLabel}｜更新時間：${updatedAt}）`;
+        }
+        if (!silent) {
+          showToast(`已更新 ${updatedCount} 檔自選收盤價`);
+        }
       } catch (err) {
-        if (err.name === 'TypeError' || String(err.message).includes('Failed to fetch')) {
-          setOfflineUI();
-          showToast('目前為離線靜態模式，請在本機啟動後端', 'warn');
-        } else {
-          showToast(`更新收盤價失敗：${err.message}`, 'error');
+        if (!silent) {
+          if (err.name === 'TypeError' || String(err.message).includes('Failed to fetch')) {
+            setOfflineUI();
+            showToast('目前為離線靜態模式，請在本機啟動後端', 'warn');
+          } else {
+            showToast(`更新收盤價失敗：${err.message}`, 'error');
+          }
         }
       } finally {
-        btn.disabled = false;
-        btn.innerHTML = originalHtml;
+        state.quotesRefreshing = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = originalHtml;
+        }
       }
     }
 
