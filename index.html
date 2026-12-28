@@ -1,0 +1,2460 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0b0f14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>裸K交易系統 v2.1 PWA</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            bgBase: '#0b0f14',
+            cardSurface: '#141a22',
+            cardBorder: '#1f2937',
+            emeraldAccent: '#10b981',
+            redWarn: '#ef4444',
+            amberHighlight: '#f59e0b',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0b0f14;
+      color: #f3f4f6;
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    /* Custom scrollbar for sleek dark UI */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #273240;
+      border-radius: 9999px;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .safe-bottom {
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    }
+    .nav-safe-bottom {
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    th.sortable {
+      cursor: pointer;
+      user-select: none;
+    }
+    th.sortable:hover {
+      color: #34d399;
+    }
+  </style>
+</head>
+<body class="bg-[#0b0f14] text-gray-100 min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2 items-center"></div>
+
+  <!-- ========================================================= -->
+  <!-- WIDGET MODE VIEW (?mode=widget or toggled via preview)    -->
+  <!-- ========================================================= -->
+  <div id="widget-view" class="hidden min-h-screen bg-[#0b0f14] p-3 flex flex-col justify-between">
+    <div class="bg-[#141a22] border border-gray-800 rounded-2xl p-4 shadow-xl space-y-4">
+      <!-- Widget Header -->
+      <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]"></span>
+          <span class="font-bold text-sm tracking-wide text-white">裸K風控小工具</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 font-medium">v2.1</span>
+        </div>
+        <button onclick="toggleWidgetMode(false)" class="text-xs px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-emerald-400 font-medium transition">
+          展開完整版
+        </button>
+      </div>
+
+      <!-- 6R Risk Budget Meters -->
+      <div class="grid grid-cols-2 gap-3">
+        <div class="bg-[#0b0f14] border border-gray-800/80 rounded-xl p-3">
+          <div class="flex items-center justify-between text-xs text-gray-400 mb-1">
+            <span>🇹🇼 台股 6R 餘額</span>
+            <span id="w-tw-r-text" class="font-bold text-emerald-400">6R / 6R</span>
+          </div>
+          <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden mb-1.5">
+            <div id="w-tw-r-bar" class="h-full bg-emerald-500 rounded-full transition-all" style="width: 100%"></div>
+          </div>
+          <div id="w-tw-amt" class="text-[11px] text-gray-500">1R = NT$3,000</div>
+        </div>
+
+        <div class="bg-[#0b0f14] border border-gray-800/80 rounded-xl p-3">
+          <div class="flex items-center justify-between text-xs text-gray-400 mb-1">
+            <span>🇺🇸 美股 6R 餘額</span>
+            <span id="w-us-r-text" class="font-bold text-emerald-400">6R / 6R</span>
+          </div>
+          <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden mb-1.5">
+            <div id="w-us-r-bar" class="h-full bg-emerald-500 rounded-full transition-all" style="width: 100%"></div>
+          </div>
+          <div id="w-us-amt" class="text-[11px] text-gray-500">1R = US$100</div>
+        </div>
+      </div>
+
+      <!-- Active Watchlist Scripts -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-gray-300">📌 自選等待劇本</span>
+          <span id="w-watch-count" class="text-[11px] text-gray-500">0 檔</span>
+        </div>
+        <div id="w-watchlist-container" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- FULL APP VIEW                                             -->
+  <!-- ========================================================= -->
+  <div id="app-view" class="min-h-screen flex flex-col max-w-xl mx-auto transition-all duration-200">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-[#0b0f14]/90 backdrop-blur-md border-b border-gray-800/80 px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981] shrink-0"></span>
+        <h1 class="text-base font-bold tracking-tight text-white truncate">裸K交易系統</h1>
+        <span class="text-[11px] px-2 py-0.5 rounded-md bg-[#141a22] border border-gray-700 text-gray-300 font-medium shrink-0">v2.1 PWA</span>
+        <span id="backend-status-pill" class="hidden sm:inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-gray-800/80 border border-gray-700 text-gray-400 font-medium shrink-0">
+          偵測後端...
+        </span>
+      </div>
+      <button onclick="toggleWidgetMode(true)" class="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl bg-[#141a22] hover:bg-gray-800 border border-gray-700/80 text-gray-200 font-medium transition active:scale-95 shrink-0">
+        <span>📱</span>
+        <span>小工具預覽</span>
+      </button>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 px-4 pt-4 safe-bottom space-y-4">
+
+      <!-- ===================================================== -->
+      <!-- TAB 1: 檢核 (Daily Checklist & AI Analysis)            -->
+      <!-- ===================================================== -->
+      <section id="tab-check" class="space-y-4">
+        <!-- Title Row -->
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-xl font-extrabold text-white tracking-tight">今日檢核</h2>
+            <p class="text-xs text-gray-400 mt-0.5">大刻度定戰場・小刻度找防守・以損定倉</p>
+          </div>
+          <button onclick="resetChecklistForm()" class="text-xs px-3 py-2 rounded-xl bg-[#141a22] hover:bg-gray-800 border border-gray-700 text-gray-300 font-medium transition active:scale-95">
+            清空重填
+          </button>
+        </div>
+
+        <!-- Basic Info Card -->
+        <div class="bg-[#141a22] border border-gray-800 rounded-2xl p-4 space-y-3.5">
+          <!-- Market Switcher -->
+          <div class="grid grid-cols-2 gap-2 p-1 bg-[#0b0f14] rounded-xl border border-gray-800">
+            <button id="btn-market-TW" onclick="setMarket('TW')" class="py-2 rounded-lg text-sm font-bold transition flex items-center justify-center gap-1.5 bg-[#1f2937] text-white shadow">
+              <span>🇹🇼</span> 台股 (TWD)
+            </button>
+            <button id="btn-market-US" onclick="setMarket('US')" class="py-2 rounded-lg text-sm font-bold transition flex items-center justify-center gap-1.5 text-gray-400 hover:text-gray-200">
+              <span>🇺🇸</span> 美股 (USD)
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-gray-400 mb-1.5 font-medium">標的代號 / 名稱</label>
+              <input id="inp-symbol" type="text" placeholder="例：2330 或 SNDK" class="w-full bg-[#0b0f14] border border-gray-700/80 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-sm text-white placeholder-gray-600 outline-none transition">
+            </div>
+            <div>
+              <label class="block text-xs text-gray-400 mb-1.5 font-medium">進場類型</label>
+              <select id="inp-entry-type" class="w-full bg-[#0b0f14] border border-gray-700/80 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-sm text-white outline-none transition">
+                <option value="標準圖">標準圖</option>
+                <option value="破底翻">破底翻</option>
+                <option value="互換位">互換位</option>
+                <option value="回測支撐">回測支撐</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs text-gray-400 mb-1.5 font-medium">週線邊界（下緣 ~ 上緣）</label>
+            <input id="inp-boundary" type="text" placeholder="例：80.00 ~ 125.00" class="w-full bg-[#0b0f14] border border-gray-700/80 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-sm text-white placeholder-gray-600 outline-none transition">
+          </div>
+        </div>
+
+        <!-- AI Screenshot Analysis Card -->
+        <div class="bg-[#141a22] border border-gray-800 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+              <h3 class="text-sm font-bold text-white">AI 截圖判讀區（週線 / 日線）</h3>
+            </div>
+            <span class="text-xs text-gray-500">最多 2 張</span>
+          </div>
+
+          <!-- Upload Dropzone -->
+          <label for="ai-file-input" class="block border border-dashed border-gray-700 hover:border-emerald-500/70 bg-[#0b0f14]/60 rounded-xl p-4 text-center cursor-pointer transition">
+            <input id="ai-file-input" type="file" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event)">
+            <div class="text-2xl mb-1">🖼️</div>
+            <div class="text-sm font-medium text-gray-200">點擊上傳 K 線截圖（支援週線 + 日線）</div>
+            <div class="text-[11px] text-gray-500 mt-1">若為獨立部署，請先於「設定」選填 Gemini API Key</div>
+          </label>
+
+          <!-- Thumbnails -->
+          <div id="ai-thumbnails" class="grid grid-cols-2 gap-3 hidden"></div>
+
+          <!-- AI Trigger Button -->
+          <button id="btn-ai-analyze" onclick="runAiAnalysis()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-emerald-900/30 transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+            <span>✨ AI 自動判讀並填表</span>
+          </button>
+        </div>
+
+        <!-- AI Conclusion & Waiting Script Card -->
+        <div id="ai-result-card" class="hidden bg-[#141a22] border border-amber-500/30 rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-amber-400">AI 判讀結論與等待劇本</span>
+            <span id="ai-result-badge" class="text-[11px] px-2 py-0.5 rounded-md bg-gray-800 text-gray-300 border border-gray-700">標準圖</span>
+          </div>
+          <p id="ai-conclusion-text" class="text-sm text-gray-200 leading-relaxed"></p>
+          <div class="pt-2 border-t border-gray-800">
+            <div class="text-xs text-gray-400 mb-1">建議等待劇本：</div>
+            <p id="ai-script-text" class="text-sm font-medium text-emerald-400 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- Position Sizing & 1-Out-1-Keep Calculator -->
+        <div class="bg-[#141a22] border border-gray-800 rounded-2xl p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white">以損定倉 &amp; 出一留一計算機</h3>
+            <span id="calc-1r-display" class="text-xs font-semibold text-gray-400">1R = NT$3,000</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">進場價</label>
+              <input id="inp-entry" type="number" step="any" placeholder="0" oninput="recalculate()" class="w-full bg-[#0b0f14] border border-gray-700/80 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-base font-bold text-white outline-none transition">
+            </div>
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">防守價（躲後面）</label>
+              <input id="inp-stop" type="number" step="any" placeholder="0" oninput="recalculate()" class="w-full bg-[#0b0f14] border border-gray-700/80 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-base font-bold text-white outline-none transition">
+            </div>
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">短壓目標 1</label>
+              <input id="inp-target1" type="number" step="any" placeholder="0" oninput="recalculate()" class="w-full bg-[#0b0f14] border border-gray-700/80 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-base font-bold text-white outline-none transition">
+            </div>
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">延伸目標 2（翻亞當）</label>
+              <input id="inp-target2" type="number" step="any" placeholder="0" oninput="recalculate()" class="w-full bg-[#0b0f14] border border-gray-700/80 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-base font-bold text-white outline-none transition">
+            </div>
+          </div>
+
+          <!-- Metrics Row -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <div class="bg-[#0b0f14] border border-gray-800 rounded-xl p-3 text-center">
+              <div class="text-[11px] text-gray-400 mb-1">每股風險</div>
+              <div id="res-risk-share" class="text-sm font-extrabold text-white">--</div>
+              <div id="res-risk-pct" class="text-[11px] text-gray-500 mt-0.5">--%</div>
+            </div>
+            <div class="bg-[#0b0f14] border border-gray-800 rounded-xl p-3 text-center">
+              <div class="text-[11px] text-gray-400 mb-1">預估賺賠比</div>
+              <div id="res-rr" class="text-sm font-extrabold text-gray-500">-- : 1</div>
+              <div class="text-[11px] text-gray-500 mt-0.5">低標 ≥ 3.0</div>
+            </div>
+            <div class="bg-[#0b0f14] border border-gray-800 rounded-xl p-3 text-center">
+              <div class="text-[11px] text-gray-400 mb-1">建議偶數股</div>
+              <div id="res-shares" class="text-sm font-extrabold text-emerald-400">0 股</div>
+              <div class="text-[11px] text-gray-500 mt-0.5">出一留一</div>
+            </div>
+          </div>
+
+          <!-- Split Exit Details -->
+          <div class="grid grid-cols-2 gap-2.5 text-xs">
+            <div class="bg-[#0b0f14]/80 border border-gray-800/80 rounded-xl p-2.5">
+              <div class="text-gray-400 mb-0.5">第一批（短壓出 50%）</div>
+              <div id="res-batch1" class="font-bold text-gray-200">--</div>
+            </div>
+            <div class="bg-[#0b0f14]/80 border border-gray-800/80 rounded-xl p-2.5">
+              <div class="text-gray-400 mb-0.5">第二批（移防成本拚目標2）</div>
+              <div id="res-batch2" class="font-bold text-gray-200">--</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6-Item Checklist Card -->
+        <div class="bg-[#141a22] border border-gray-800 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white">六大進場檢核（全 Y 始可建倉）</h3>
+            <span id="checklist-score" class="text-xs font-bold text-gray-400">0 / 6</span>
+          </div>
+
+          <div id="checklist-items" class="space-y-2.5"></div>
+
+          <!-- Waiting Script Amber Warning Banner -->
+          <div id="waiting-warning-banner" class="hidden bg-amber-500/15 border border-amber-500/40 rounded-xl p-3 text-xs text-amber-300 leading-relaxed font-medium">
+            ⚠️ 劇本提示仍在「等待」階段，請再次確認現價是否已觸發，勿提早進場。
+          </div>
+
+          <!-- Waiting Script / Note Textarea -->
+          <div class="pt-1">
+            <label class="block text-xs text-gray-400 mb-1.5 font-medium">等待劇本 / 備註（選填）</label>
+            <textarea id="inp-note" rows="2" oninput="evaluateVerdict()" placeholder="例：等待日線帶量紅K站上 92 元確認底部型態..." class="w-full bg-[#0b0f14] border border-gray-700/80 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-sm text-white placeholder-gray-600 outline-none transition resize-none"></textarea>
+          </div>
+        </div>
+
+        <!-- Final Verdict Card -->
+        <div id="verdict-card" class="rounded-2xl p-4 border bg-red-950/30 border-red-500/50 text-red-200 transition-all">
+          <div class="flex items-start gap-3">
+            <div id="verdict-icon" class="text-2xl leading-none mt-0.5">⛔</div>
+            <div>
+              <div id="verdict-title" class="text-base font-extrabold text-red-400">賺賠比不足，強制禁止建倉</div>
+              <div id="verdict-desc" class="text-xs mt-1 leading-relaxed opacity-90">請先輸入有效的進場價、防守價與短壓目標 1，並確認賺賠比 ≥ 3.0。</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <button onclick="saveToWatchlist()" class="py-3.5 rounded-xl bg-[#141a22] hover:bg-gray-800 border border-gray-700 text-white font-bold text-sm transition active:scale-[0.98]">
+            加入自選劇本
+          </button>
+          <button id="btn-log-trade" onclick="logTradeToJournal()" class="py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg shadow-emerald-900/30 transition active:scale-[0.98] disabled:bg-gray-800 disabled:text-gray-500 disabled:shadow-none disabled:cursor-not-allowed" disabled>
+            一鍵寫入交易日誌
+          </button>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- TAB 6: 選股 (TradingView Post-Market Screener)         -->
+      <!-- ===================================================== -->
+      <section id="tab-screener" class="hidden space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 class="text-xl font-extrabold text-white tracking-tight">TradingView 盤後自動選股</h2>
+            <p class="text-xs text-gray-400 mt-0.5">掃描美股／台股多頭放量與低檔反彈候選，一鍵看圖並帶入裸K檢核</p>
+          </div>
+          <div id="scr-source-badge" class="hidden text-[11px] px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold">
+            TradingView 即時盤後掃描
+          </div>
+        </div>
+
+        <!-- Static Snapshot Mode Banner (GitHub Actions + Netlify) -->
+        <div id="scr-static-banner" class="hidden bg-sky-500/10 border border-sky-500/35 rounded-2xl p-3.5 text-xs text-sky-200 leading-relaxed flex items-start gap-2.5">
+          <span class="text-base leading-none mt-0.5">📦</span>
+          <div>
+            <div class="font-bold text-sky-300">每日靜態快照模式（手機 / Netlify 免開電腦）</div>
+            <p id="scr-static-banner-desc" class="mt-0.5 text-sky-200/90">
+              已偵測到 GitHub Actions 產出的每日盤後選股資料，可直接在下方套用預設與條件即時過濾。
+            </p>
+          </div>
+        </div>
+
+        <!-- Offline Static Mode Banner -->
+        <div id="scr-offline-banner" class="hidden bg-amber-500/15 border border-amber-500/40 rounded-2xl p-3.5 text-xs text-amber-200 leading-relaxed flex items-start gap-2.5">
+          <span class="text-base leading-none mt-0.5">⚠️</span>
+          <div>
+            <div class="font-bold text-amber-300">目前為離線靜態模式，請在本機啟動後端</div>
+            <p class="mt-0.5 text-amber-200/90">
+              偵測不到本機 FastAPI 後端與靜態資料檔。請在 Windows 雙擊 <code class="text-amber-300 font-semibold">start_v21_app.bat</code> 並開啟 <code class="text-amber-300 font-semibold">http://127.0.0.1:8000</code>，或透過 GitHub Actions 產出 <code class="text-amber-300 font-semibold">data/*.json</code>；原有檢核、自選、日誌、儀表與小工具皆正常運作。
+            </p>
+          </div>
+        </div>
+
+        <!-- Screener Controls Card -->
+        <div class="bg-[#141a22] border border-gray-800 rounded-2xl p-4 space-y-4">
+          <!-- Saved Presets Bar -->
+          <div class="space-y-2 pb-3 border-b border-gray-800/80">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-gray-300">⚡ 常用篩選預設</span>
+              <button type="button" onclick="toggleSavePresetBox()" class="text-[11px] px-2.5 py-1 rounded-lg bg-[#0b0f14] hover:bg-gray-800 border border-emerald-500/40 text-emerald-300 font-semibold transition">
+                ＋ 儲存目前條件為預設
+              </button>
+            </div>
+            <div id="scr-presets-bar" class="flex flex-wrap gap-1.5"></div>
+            <div id="scr-save-preset-box" class="hidden flex items-center gap-2 pt-1">
+              <input id="scr-preset-name" type="text" placeholder="輸入預設名稱（例：台股高周轉波段）" class="flex-1 bg-[#0b0f14] border border-gray-700 focus:border-emerald-500 rounded-xl px-3 py-1.5 text-xs text-white placeholder-gray-600 outline-none">
+              <button type="button" onclick="saveCustomPreset()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">儲存</button>
+              <button type="button" onclick="toggleSavePresetBox(false)" class="px-2.5 py-1.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-semibold transition">取消</button>
+            </div>
+          </div>
+
+          <!-- Market & Mode Switchers -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <!-- Market -->
+            <div>
+              <label class="block text-xs text-gray-400 mb-1.5 font-medium">篩選市場</label>
+              <div class="grid grid-cols-2 gap-2 p-1 bg-[#0b0f14] rounded-xl border border-gray-800">
+                <button id="scr-btn-US" onclick="setScreenerMarket('US')" class="py-2 rounded-lg text-sm font-bold transition flex items-center justify-center gap-1.5 bg-[#1f2937] text-white shadow">
+                  <span>🇺🇸</span> 美股 (US)
+                </button>
+                <button id="scr-btn-TW" onclick="setScreenerMarket('TW')" class="py-2 rounded-lg text-sm font-bold transition flex items-center justify-center gap-1.5 text-gray-400 hover:text-gray-200">
+                  <span>🇹🇼</span> 台股 (TW)
+                </button>
+              </div>
+            </div>
+
+            <!-- Mode -->
+            <div>
+              <label class="block text-xs text-gray-400 mb-1.5 font-medium">選股模式</label>
+              <div class="grid grid-cols-2 gap-2 p-1 bg-[#0b0f14] rounded-xl border border-gray-800">
+                <button id="scr-mode-a" onclick="setScreenerMode('mode_a')" class="py-2 px-2 rounded-lg text-xs font-bold transition bg-emerald-600/25 border border-emerald-500/40 text-emerald-300">
+                  模式 A：20W 多頭放量
+                </button>
+                <button id="scr-mode-b" onclick="setScreenerMode('mode_b')" class="py-2 px-2 rounded-lg text-xs font-bold transition text-gray-400 hover:text-gray-200 border border-transparent">
+                  模式 B：低檔止跌反彈
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode Explanation Strip -->
+          <div id="scr-mode-desc" class="bg-[#0b0f14] border border-gray-800/80 rounded-xl px-3 py-2 text-xs text-gray-300">
+            <span class="text-emerald-400 font-bold">模式 A（預設）：</span>主要上市、符合市值與流動性門檻、收盤價 &gt; 20 週均線 (SMA 20W)、相對成交量達標，且可控制 20W 乖離率上限避免追高。
+          </div>
+
+          <!-- Numeric Filter Inputs -->
+          <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+            <div>
+              <label id="scr-lbl-mcap" class="block text-xs text-gray-400 mb-1 font-medium">市值門檻（億 USD）</label>
+              <input id="scr-mcap" type="number" step="10" min="0" value="100" onchange="saveScreenerPrefs()" class="w-full bg-[#0b0f14] border border-gray-700/80 focus:border-emerald-500 rounded-xl px-3 py-2 text-sm font-bold text-white outline-none">
+            </div>
+            <div>
+              <label id="scr-lbl-vol" class="block text-xs text-gray-400 mb-1 font-medium">流動性門檻（股）</label>
+              <input id="scr-vol" type="number" step="100" min="0" value="500000" onchange="saveScreenerPrefs()" class="w-full bg-[#0b0f14] border border-gray-700/80 focus:border-emerald-500 rounded-xl px-3 py-2 text-sm font-bold text-white outline-none">
+            </div>
+            <div>
+              <label id="scr-lbl-turnover" class="block text-xs text-gray-400 mb-1 font-medium">日成交額（百萬 USD）</label>
+              <input id="scr-turnover" type="number" step="1" min="0" value="0" onchange="saveScreenerPrefs()" placeholder="0=不限" class="w-full bg-[#0b0f14] border border-gray-700/80 focus:border-emerald-500 rounded-xl px-3 py-2 text-sm font-bold text-white outline-none">
+            </div>
+            <div>
+              <label class="block text-xs text-gray-400 mb-1 font-medium">相對成交量 ≥</label>
+              <input id="scr-relvol" type="number" step="0.1" min="0" value="1.2" onchange="saveScreenerPrefs()" class="w-full bg-[#0b0f14] border border-gray-700/80 focus:border-emerald-500 rounded-xl px-3 py-2 text-sm font-bold text-white outline-none">
+            </div>
+            <div id="scr-bias-box">
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs text-gray-400 font-medium">20W 乖離上限 (%)</label>
+                <label class="inline-flex items-center gap-1 text-[11px] text-emerald-400 cursor-pointer">
+                  <input id="scr-bias-enable" type="checkbox" checked onchange="toggleBiasInput(); saveScreenerPrefs();" class="accent-emerald-500 rounded">
+                  <span>啟用</span>
+                </label>
+              </div>
+              <input id="scr-bias-max" type="number" step="1" min="1" max="100" value="15" onchange="saveScreenerPrefs()" class="w-full bg-[#0b0f14] border border-gray-700/80 focus:border-emerald-500 rounded-xl px-3 py-2 text-sm font-bold text-white outline-none disabled:opacity-40">
+            </div>
+          </div>
+
+          <!-- Exclusion Controls -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1 border-t border-gray-800/80">
+            <label class="flex items-center gap-2.5 bg-[#0b0f14] border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer hover:border-gray-700 transition">
+              <input id="scr-exclude-semi" type="checkbox" onchange="saveScreenerPrefs()" class="w-4 h-4 accent-emerald-500 rounded">
+              <div>
+                <div class="text-xs font-bold text-white">排除半導體／記憶體族群</div>
+                <div class="text-[11px] text-gray-500">自動過濾 Semiconductors 與記憶體相關個股</div>
+              </div>
+            </label>
+
+            <div class="bg-[#0b0f14] border border-gray-800 rounded-xl px-3 py-2 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-medium text-gray-400">手動排除代號（逗號分隔）</label>
+                <div class="flex items-center gap-2 text-[11px]">
+                  <button type="button" onclick="resetManualExcludes()" class="text-emerald-400 hover:underline">重設預設</button>
+                  <button type="button" onclick="clearManualExcludes()" class="text-gray-400 hover:text-red-400">清空</button>
+                </div>
+              </div>
+              <input id="scr-exclude-list" type="text" value="MU, SNDK, SKHY" onchange="saveScreenerPrefs()" placeholder="例：MU, SNDK, SKHY" class="w-full bg-[#141a22] border border-gray-700/80 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-gray-600 outline-none">
+            </div>
+          </div>
+
+          <!-- Run Screener Button -->
+          <button id="btn-run-screener" onclick="runScreener()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-emerald-900/30 transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+            <span>🔍 執行盤後自動選股</span>
+          </button>
+        </div>
+
+        <!-- Screener Results Card -->
+        <div class="bg-[#141a22] border border-gray-800 rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-white">篩選結果</h3>
+                <span id="scr-result-count" class="text-xs px-2 py-0.5 rounded-md bg-[#0b0f14] border border-gray-700 text-emerald-400 font-bold">0 檔</span>
+              </div>
+              <div id="scr-meta-note" class="text-[11px] text-gray-500 mt-0.5">點擊上方按鈕開始盤後掃描</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="copyScreenerSymbols()" class="text-xs px-3 py-1.5 rounded-xl bg-[#0b0f14] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition active:scale-95">
+                📋 複製代號
+              </button>
+              <button onclick="exportScreenerCsv()" class="text-xs px-3 py-1.5 rounded-xl bg-[#0b0f14] hover:bg-gray-800 border border-gray-700 text-emerald-400 font-semibold transition active:scale-95">
+                📥 匯出 CSV
+              </button>
+            </div>
+          </div>
+
+          <!-- Responsive Scrollable Table -->
+          <div class="overflow-x-auto rounded-xl border border-gray-800 bg-[#0b0f14]">
+            <table class="w-full text-left border-collapse min-w-[920px]">
+              <thead>
+                <tr class="border-b border-gray-800 text-[11px] text-gray-400 bg-[#111720]">
+                  <th class="py-2.5 px-3 font-semibold sortable" onclick="sortScreener('symbol')">代號 <span id="sort-symbol"></span></th>
+                  <th class="py-2.5 px-3 font-semibold sortable" onclick="sortScreener('name')">名稱 <span id="sort-name"></span></th>
+                  <th class="py-2.5 px-3 font-semibold sortable" onclick="sortScreener('industry')">產業 <span id="sort-industry"></span></th>
+                  <th class="py-2.5 px-3 font-semibold text-right sortable" onclick="sortScreener('close')">收盤價 <span id="sort-close"></span></th>
+                  <th class="py-2.5 px-3 font-semibold text-right sortable" onclick="sortScreener('change_pct')">漲跌幅 <span id="sort-change_pct"></span></th>
+                  <th class="py-2.5 px-3 font-semibold text-right sortable" onclick="sortScreener('rel_vol')">相對成交量 <span id="sort-rel_vol">▼</span></th>
+                  <th class="py-2.5 px-3 font-semibold text-right sortable" onclick="sortScreener('turnover_val')">日成交額 <span id="sort-turnover_val"></span></th>
+                  <th class="py-2.5 px-3 font-semibold text-right sortable" onclick="sortScreener('market_cap_yi')">市值 <span id="sort-market_cap_yi"></span></th>
+                  <th class="py-2.5 px-3 font-semibold text-right sortable" onclick="sortScreener('bias_20w_pct')">20W 乖離率 <span id="sort-bias_20w_pct"></span></th>
+                  <th class="py-2.5 px-3 font-semibold text-center">操作</th>
+                </tr>
+              </thead>
+              <tbody id="scr-table-body" class="divide-y divide-gray-800/70 text-xs">
+                <tr>
+                  <td colspan="10" class="py-10 text-center text-gray-500">尚未執行選股，請設定條件後點擊「執行盤後自動選股」。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- TAB 2: 自選 (Watchlist)                                -->
+      <!-- ===================================================== -->
+      <section id="tab-watchlist" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xl font-extrabold text-white">自選等待劇本</h2>
+            <p class="text-xs text-gray-400 mt-0.5">尚未觸發或賺賠比不足的標的，先放這裡追蹤</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-refresh-quotes" onclick="refreshWatchlistQuotes()" class="text-xs px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-bold transition active:scale-95 flex items-center gap-1.5 disabled:opacity-50">
+              <span>🔄 一鍵更新收盤價</span>
+            </button>
+            <span id="watchlist-badge" class="text-xs px-2.5 py-1.5 rounded-xl bg-[#141a22] border border-gray-800 text-emerald-400 font-bold">0 檔</span>
+          </div>
+        </div>
+        <div id="watchlist-quote-status" class="hidden text-[11px] text-gray-400 bg-[#141a22] border border-gray-800 rounded-xl px-3 py-2"></div>
+        <div id="watchlist-list" class="space-y-3"></div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- TAB 3: 日誌 (Trade Journal)                            -->
+      <!-- ===================================================== -->
+      <section id="tab-journal" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-extrabold text-white">交易日誌</h2>
+            <p class="text-xs text-gray-400 mt-0.5">記錄每一筆合規建倉與出一留一狀態</p>
+          </div>
+          <span id="journal-badge" class="text-xs px-2.5 py-1 rounded-lg bg-[#141a22] border border-gray-800 text-emerald-400 font-bold">0 筆</span>
+        </div>
+        <div id="journal-list" class="space-y-3"></div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- TAB 4: 儀表 (Dashboard)                                -->
+      <!-- ===================================================== -->
+      <section id="tab-dashboard" class="hidden space-y-4">
+        <div>
+          <h2 class="text-xl font-extrabold text-white">風控儀表板</h2>
+          <p class="text-xs text-gray-400 mt-0.5">即時監控台美股 6R 總風險額度與持倉分布</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-[#141a22] border border-gray-800 rounded-2xl p-4">
+            <div class="text-xs text-gray-400">持有中部位</div>
+            <div id="dash-active-count" class="text-2xl font-extrabold text-white mt-1">0</div>
+            <div class="text-[11px] text-emerald-400 mt-1">每筆未移防計 1R</div>
+          </div>
+          <div class="bg-[#141a22] border border-gray-800 rounded-2xl p-4">
+            <div class="text-xs text-gray-400">自選等待劇本</div>
+            <div id="dash-watch-count" class="text-2xl font-extrabold text-amber-400 mt-1">0</div>
+            <div class="text-[11px] text-gray-500 mt-1">持續追蹤邊界</div>
+          </div>
+        </div>
+
+        <!-- TW 6R Meter -->
+        <div class="bg-[#141a22] border border-gray-800 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-white">🇹🇼 台股 6R 風險額度</span>
+            <span id="dash-tw-r-label" class="text-sm font-extrabold text-emerald-400">已用 0R / 上限 6R</span>
+          </div>
+          <div class="w-full h-3 bg-[#0b0f14] rounded-full overflow-hidden border border-gray-800">
+            <div id="dash-tw-bar" class="h-full bg-emerald-500 rounded-full transition-all" style="width: 100%"></div>
+          </div>
+          <div class="flex justify-between text-xs text-gray-400">
+            <span id="dash-tw-1r">單筆 1R：NT$3,000</span>
+            <span id="dash-tw-remain">剩餘可用：6R (NT$18,000)</span>
+          </div>
+        </div>
+
+        <!-- US 6R Meter -->
+        <div class="bg-[#141a22] border border-gray-800 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-white">🇺🇸 美股 6R 風險額度</span>
+            <span id="dash-us-r-label" class="text-sm font-extrabold text-emerald-400">已用 0R / 上限 6R</span>
+          </div>
+          <div class="w-full h-3 bg-[#0b0f14] rounded-full overflow-hidden border border-gray-800">
+            <div id="dash-us-bar" class="h-full bg-emerald-500 rounded-full transition-all" style="width: 100%"></div>
+          </div>
+          <div class="flex justify-between text-xs text-gray-400">
+            <span id="dash-us-1r">單筆 1R：US$100</span>
+            <span id="dash-us-remain">剩餘可用：6R (US$600)</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- TAB 5: 設定 (Settings, Backup, Deploy & API Key)       -->
+      <!-- ===================================================== -->
+      <section id="tab-settings" class="hidden space-y-4">
+        <div>
+          <h2 class="text-xl font-extrabold text-white">風控、備份、部署與小工具</h2>
+          <p class="text-xs text-gray-400 mt-0.5">調整後自動儲存至本機・支援跨裝置備份與獨立 PWA 部署</p>
+        </div>
+
+        <!-- Risk Parameters Card -->
+        <div class="bg-[#141a22] border border-gray-800 rounded-2xl p-4 space-y-3.5">
+          <h3 class="text-sm font-bold text-white">🛡️ 風控參數設定</h3>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">台股 1R 金額 (TWD)</label>
+              <input id="set-tw-1r" type="number" onchange="saveSettings()" class="w-full bg-[#0b0f14] border border-gray-700 rounded-xl px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-emerald-500">
+            </div>
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">美股 1R 金額 (USD)</label>
+              <input id="set-us-1r" type="number" onchange="saveSettings()" class="w-full bg-[#0b0f14] border border-gray-700 rounded-xl px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-emerald-500">
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">單一市場總風險上限（預設 6R）</label>
+            <input id="set-max-r" type="number" min="1" max="20" onchange="saveSettings()" class="w-full bg-[#0b0f14] border border-gray-700 rounded-xl px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-emerald-500">
+          </div>
+        </div>
+
+        <!-- JSON Backup & Sync Card -->
+        <div class="bg-[#141a22] border border-gray-800 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-white">💾 資料備份（匯出／匯入 JSON）</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold">不含 API Key</span>
+          </div>
+          <p class="text-xs text-gray-400 leading-relaxed">
+            可將「自選劇本、交易日誌、風控參數」匯出成 JSON 檔，方便 Windows 本機版與手機 Netlify 書籤互相搬移同步。<strong class="text-amber-300">安全原則：匯出時預設絕不包含 Gemini API Key</strong>，避免金鑰意外外洩。
+          </p>
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <button onclick="exportBackupJson()" class="py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-bold text-xs transition active:scale-95">
+              📤 匯出備份 JSON
+            </button>
+            <label class="py-2.5 rounded-xl bg-[#0b0f14] hover:bg-gray-800 border border-gray-700 text-gray-200 font-bold text-xs transition active:scale-95 text-center cursor-pointer">
+              📥 匯入備份 JSON
+              <input id="inp-import-json" type="file" accept=".json,application/json" class="hidden" onchange="importBackupJson(event)">
+            </label>
+          </div>
+        </div>
+
+        <!-- PWA & Widget Deployment Zone -->
+        <div class="bg-[#141a22] border border-emerald-500/30 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center gap-2 text-emerald-400 font-bold text-sm">
+            <span>📱 手機獨立 App 與桌面小工具專區</span>
+          </div>
+          <ol class="text-xs text-gray-300 space-y-1.5 list-decimal list-inside leading-relaxed">
+            <li>點擊下方下載 <code class="text-emerald-300">index.html</code>，拖曳至 Netlify Drop 或專案後台即可更新。</li>
+            <li>手機瀏覽器開啟網址 → 加入書籤或「加到主畫面」即成獨立工具。</li>
+            <li>在網址後方加上 <code class="text-amber-300">?mode=widget</code> 貼入 Android 的 WebsiteWidget App，即可釘選成桌面極簡風控卡片。</li>
+          </ol>
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <button onclick="toggleWidgetMode(true)" class="py-2.5 rounded-xl bg-[#0b0f14] hover:bg-gray-800 border border-amber-500/50 text-amber-400 font-bold text-xs transition active:scale-95">
+              預覽小工具模式
+            </button>
+            <button onclick="downloadStandaloneHtml()" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition active:scale-95">
+              下載獨立 index.html
+            </button>
+          </div>
+        </div>
+
+        <!-- Gemini API Key Card -->
+        <div class="bg-[#141a22] border border-gray-800 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-amber-400">🔑 Gemini API Key（選填）</span>
+            <span id="api-status-badge" class="text-[11px] px-2 py-0.5 rounded-md bg-gray-800 text-gray-400 font-medium">未設定</span>
+          </div>
+          <p class="text-xs text-gray-400 leading-relaxed">
+            僅儲存於你的瀏覽器本機 (localStorage)，絕不回傳任何第三方。填入後即可啟用 AI 截圖判讀；未填寫時，計算機、檢核、自選、日誌與小工具皆 100% 離線運作。
+          </p>
+          <div class="flex gap-2">
+            <input id="inp-api-key" type="password" placeholder="貼上 AIzaSy...（可留空）" class="flex-1 bg-[#0b0f14] border border-gray-700 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-sm text-white placeholder-gray-600 outline-none">
+            <button onclick="saveApiKey()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition active:scale-95">
+              儲存
+            </button>
+            <button onclick="clearApiKey()" class="px-3 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 font-bold text-xs transition active:scale-95">
+              清除
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Fixed Bottom Navigation Bar (6 Tabs) -->
+    <nav class="fixed bottom-0 left-0 right-0 z-40 bg-[#0b0f14]/95 backdrop-blur-md border-t border-gray-800/90 nav-safe-bottom">
+      <div class="max-w-xl mx-auto grid grid-cols-6 h-16">
+        <button onclick="switchTab('check')" id="nav-check" class="flex flex-col items-center justify-center gap-1 transition text-emerald-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          <span class="text-[11px] font-bold">檢核</span>
+        </button>
+        <button onclick="switchTab('screener')" id="nav-screener" class="flex flex-col items-center justify-center gap-1 text-gray-500 hover:text-gray-300 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 00-.659-1.591L3.659 7.409A2.25 2.25 0 013 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0112 3z"></path></svg>
+          <span class="text-[11px] font-medium">選股</span>
+        </button>
+        <button onclick="switchTab('watchlist')" id="nav-watchlist" class="flex flex-col items-center justify-center gap-1 text-gray-500 hover:text-gray-300 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+          <span class="text-[11px] font-medium">自選</span>
+        </button>
+        <button onclick="switchTab('journal')" id="nav-journal" class="flex flex-col items-center justify-center gap-1 text-gray-500 hover:text-gray-300 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z"></path></svg>
+          <span class="text-[11px] font-medium">日誌</span>
+        </button>
+        <button onclick="switchTab('dashboard')" id="nav-dashboard" class="flex flex-col items-center justify-center gap-1 text-gray-500 hover:text-gray-300 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"></path></svg>
+          <span class="text-[11px] font-medium">儀表</span>
+        </button>
+        <button onclick="switchTab('settings')" id="nav-settings" class="flex flex-col items-center justify-center gap-1 text-gray-500 hover:text-gray-300 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+          <span class="text-[11px] font-medium">設定</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION LOGIC                                         -->
+  <!-- ========================================================= -->
+  <script>
+    // Storage Keys (strictly preserving v2.1 keys for compatibility)
+    const KEYS = {
+      SETTINGS: 'nk_v21_settings',
+      WATCHLIST: 'nk_v21_watchlist',
+      JOURNAL: 'nk_v21_journal',
+      API_KEY: 'nk_v21_gemini_key',
+      SCREENER_PREFS: 'nk_v21_screener_prefs',
+      SCREENER_PRESETS: 'nk_v21_screener_presets'
+    };
+
+    const SEMI_MEMORY_KEYWORDS_CLIENT = [
+      'semiconductor', 'memory', 'dram', 'nand', 'sandisk', 'micron', 'hynix',
+      '半導體', '記憶體', '南亞科', '華邦電', '旺宏', '群聯', '威剛', '創見', '晶豪科', '十銓', '宇瞻'
+    ];
+    const SEMI_MEMORY_TICKERS_CLIENT = new Set([
+      'MU', 'SNDK', 'SKHY', 'WDC', 'STX',
+      '2408', '2344', '2337', '8299', '3260', '4967', '5289', '3006', '2451'
+    ]);
+
+    const BUILTIN_SCREENER_PRESETS = [
+      {
+        id: 'builtin_main_20w',
+        builtin: true,
+        name: '🎯 主流 20W 多頭',
+        mode: 'mode_a',
+        US: { mcap: 100, vol: 500000, turnover: 0, relVol: 1.2, biasEnable: true, biasMax: 15 },
+        TW: { mcap: 100, vol: 1000, turnover: 0, relVol: 1.2, biasEnable: true, biasMax: 15 },
+        excludeSemi: false,
+        excludeList: 'MU, SNDK, SKHY'
+      },
+      {
+        id: 'builtin_high_turnover',
+        builtin: true,
+        name: '🔥 強勢爆量高成交額',
+        mode: 'mode_a',
+        US: { mcap: 100, vol: 500000, turnover: 50, relVol: 1.5, biasEnable: true, biasMax: 12 },
+        TW: { mcap: 100, vol: 2000, turnover: 5, relVol: 1.5, biasEnable: true, biasMax: 12 },
+        excludeSemi: false,
+        excludeList: 'MU, SNDK, SKHY'
+      },
+      {
+        id: 'builtin_rebound_nosemi',
+        builtin: true,
+        name: '🛡️ 低檔反彈(排半)',
+        mode: 'mode_b',
+        US: { mcap: 100, vol: 500000, turnover: 20, relVol: 1.2, biasEnable: false, biasMax: 15 },
+        TW: { mcap: 100, vol: 1000, turnover: 2, relVol: 1.2, biasEnable: false, biasMax: 15 },
+        excludeSemi: true,
+        excludeList: 'MU, SNDK, SKHY'
+      }
+    ];
+
+    // Checklist Definitions
+    const CHECKLIST_DEF = [
+      { id: 'c1', num: '01', title: '位置', desc: '大刻度週線邊界、有明確支撐壓力' },
+      { id: 'c2', num: '02', title: '趨勢', desc: '順應主要結構或明確底部反轉' },
+      { id: 'c3', num: '03', title: '慣性', desc: '日線已收盤確認、或帶量收回關鍵位' },
+      { id: 'c4', num: '04', title: '標準圖', desc: '符合互換或破底翻，且見「尖尖的」K棒可躲後面' },
+      { id: 'c5', num: '05', title: '承擔能力', desc: '單筆風險 ≤ 1R、投入 ≤ 35%、同邊界未滿 3 次' },
+      { id: 'c6', num: '06', title: '出場計畫', desc: '短壓賺賠比 ≥ 3:1、已寫好出一留一與移防條件' }
+    ];
+
+    // App State
+    let state = {
+      activeTab: 'check',
+      backendOnline: null, // null = checking, true = local FastAPI, false = static offline
+      staticDataAvailable: false,
+      staticMeta: null,
+      market: 'TW',
+      checklist: { c1: false, c2: false, c3: false, c4: false, c5: false, c6: false },
+      images: [], // { mimeType, base64, dataUrl }
+      calc: { riskPerShare: 0, riskPct: 0, rr: 0, shares: 0, validRR: false },
+      settings: { tw1R: 3000, us1R: 100, maxR: 6 },
+      watchlist: [],
+      journal: [],
+      screener: {
+        market: 'US',
+        mode: 'mode_a',
+        results: [],
+        meta: null,
+        sortBy: 'rel_vol',
+        sortAsc: false,
+        customPresets: [],
+        prefs: {
+          US: { mcap: 100, vol: 500000, turnover: 0, relVol: 1.2, biasEnable: true, biasMax: 15 },
+          TW: { mcap: 100, vol: 1000, turnover: 0, relVol: 1.2, biasEnable: true, biasMax: 15 },
+          excludeSemi: false,
+          excludeList: 'MU, SNDK, SKHY'
+        }
+      }
+    };
+
+    // Helper: Escape HTML for safe rendering
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Initialization
+    window.addEventListener('DOMContentLoaded', () => {
+      loadStorage();
+      renderSettingsUI();
+      initScreenerUI();
+      setMarket('TW');
+      renderChecklist();
+      recalculate();
+      renderWatchlist();
+      renderJournal();
+      renderDashboard();
+      switchTab('check', false);
+
+      // Detect whether local FastAPI backend is reachable
+      detectBackend();
+
+      // Handle URL Parameters: ?mode=widget, ?market=US&symbol=AVGO, ?tab=screener
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('mode') === 'widget') {
+        toggleWidgetMode(true);
+        return;
+      }
+
+      const paramMarket = (params.get('market') || '').trim().toUpperCase();
+      const paramSymbol = (params.get('symbol') || '').trim().toUpperCase();
+      const paramNote = (params.get('note') || '').trim();
+      const paramTab = (params.get('tab') || '').trim().toLowerCase();
+
+      if (paramMarket === 'US' || paramMarket === 'TW') {
+        setMarket(paramMarket);
+      }
+      if (paramSymbol) {
+        document.getElementById('inp-symbol').value = paramSymbol;
+        if (paramNote) {
+          document.getElementById('inp-note').value = paramNote;
+        }
+        recalculate();
+        switchTab('check', false);
+        showToast(`已透過網址參數帶入 ${paramMarket || state.market} ${paramSymbol}`);
+      } else if (['check', 'screener', 'watchlist', 'journal', 'dashboard', 'settings'].includes(paramTab)) {
+        switchTab(paramTab, false);
+      }
+    });
+
+    // Detect Local FastAPI Backend vs GitHub Actions Static Snapshot vs Pure Offline Mode
+    async function detectBackend() {
+      const pill = document.getElementById('backend-status-pill');
+      const offlineBanner = document.getElementById('scr-offline-banner');
+      const staticBanner = document.getElementById('scr-static-banner');
+
+      if (window.location.protocol === 'file:') {
+        setOfflineUI();
+        return;
+      }
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3000);
+
+      try {
+        const res = await fetch('/api/health', { signal: controller.signal, cache: 'no-store' });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok) {
+            state.backendOnline = true;
+            pill.textContent = '● 本機後端已連線';
+            pill.className = 'hidden sm:inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold shrink-0';
+            offlineBanner.classList.add('hidden');
+            staticBanner.classList.add('hidden');
+            return;
+          }
+        }
+      } catch (err) {
+        clearTimeout(timer);
+      }
+
+      // Local backend not running -> check for GitHub Actions daily static JSON (./data/meta.json)
+      try {
+        const metaRes = await fetch('./data/meta.json', { cache: 'no-store' });
+        if (metaRes.ok) {
+          const meta = await metaRes.json();
+          if (meta && meta.files) {
+            state.backendOnline = false;
+            state.staticDataAvailable = true;
+            state.staticMeta = meta;
+            pill.textContent = '● 每日靜態快照';
+            pill.className = 'hidden sm:inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-500/35 text-sky-300 font-semibold shrink-0';
+            offlineBanner.classList.add('hidden');
+            staticBanner.classList.remove('hidden');
+            document.getElementById('scr-static-banner-desc').textContent =
+              `已載入 GitHub Actions 盤後資料（更新時間：${meta.updated_at_tw || '最新'}），可直接在手機端套用條件與預設過濾；若需即時收盤價更新請於本機啟動後端。`;
+            return;
+          }
+        }
+      } catch (err) {
+        // Static snapshot not present
+      }
+
+      setOfflineUI();
+    }
+
+    function setOfflineUI() {
+      state.backendOnline = false;
+      state.staticDataAvailable = false;
+      const pill = document.getElementById('backend-status-pill');
+      const banner = document.getElementById('scr-offline-banner');
+      const staticBanner = document.getElementById('scr-static-banner');
+      pill.textContent = '● 離線靜態模式';
+      pill.className = 'hidden sm:inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold shrink-0';
+      staticBanner.classList.add('hidden');
+      banner.classList.remove('hidden');
+    }
+
+    // Load from localStorage
+    function loadStorage() {
+      try {
+        const s = localStorage.getItem(KEYS.SETTINGS);
+        if (s) state.settings = { ...state.settings, ...JSON.parse(s) };
+        const w = localStorage.getItem(KEYS.WATCHLIST);
+        if (w) state.watchlist = JSON.parse(w);
+        const j = localStorage.getItem(KEYS.JOURNAL);
+        if (j) state.journal = JSON.parse(j);
+        const p = localStorage.getItem(KEYS.SCREENER_PREFS);
+        if (p) {
+          const parsed = JSON.parse(p);
+          if (parsed.US) state.screener.prefs.US = { ...state.screener.prefs.US, ...parsed.US };
+          if (parsed.TW) state.screener.prefs.TW = { ...state.screener.prefs.TW, ...parsed.TW };
+          if (typeof parsed.excludeSemi === 'boolean') state.screener.prefs.excludeSemi = parsed.excludeSemi;
+          if (typeof parsed.excludeList === 'string') state.screener.prefs.excludeList = parsed.excludeList;
+        }
+        const pr = localStorage.getItem(KEYS.SCREENER_PRESETS);
+        if (pr) {
+          const parsedPresets = JSON.parse(pr);
+          if (Array.isArray(parsedPresets)) state.screener.customPresets = parsedPresets;
+        }
+      } catch (e) {
+        console.error('Storage load error:', e);
+      }
+    }
+
+    // Toast Notification
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const dotColor = type === 'error' ? 'bg-red-500' : type === 'warn' ? 'bg-amber-500' : 'bg-emerald-500';
+      el.className = 'bg-[#1a222d] border border-gray-700 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 transition-all duration-300 opacity-0 translate-y-[-8px]';
+      el.innerHTML = `<span class="w-2 h-2 rounded-full ${dotColor} shrink-0"></span><span>${escapeHtml(msg)}</span>`;
+      container.appendChild(el);
+      requestAnimationFrame(() => {
+        el.classList.remove('opacity-0', 'translate-y-[-8px]');
+      });
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-[-8px]');
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    // Tab Navigation (6 tabs)
+    function switchTab(tabId, scrollTop = true) {
+      state.activeTab = tabId;
+      const tabs = ['check', 'screener', 'watchlist', 'journal', 'dashboard', 'settings'];
+      tabs.forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabId);
+        const navBtn = document.getElementById(`nav-${t}`);
+        if (t === tabId) {
+          navBtn.classList.remove('text-gray-500');
+          navBtn.classList.add('text-emerald-400');
+        } else {
+          navBtn.classList.remove('text-emerald-400');
+          navBtn.classList.add('text-gray-500');
+        }
+      });
+
+      // Expand container gracefully on desktop when viewing Screener table
+      const appView = document.getElementById('app-view');
+      if (tabId === 'screener') {
+        appView.classList.remove('max-w-xl');
+        appView.classList.add('max-w-6xl');
+      } else {
+        appView.classList.remove('max-w-6xl');
+        appView.classList.add('max-w-xl');
+      }
+
+      if (tabId === 'dashboard') renderDashboard();
+      if (tabId === 'watchlist') renderWatchlist();
+      if (tabId === 'journal') renderJournal();
+      if (scrollTop) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Toggle Widget Mode
+    function toggleWidgetMode(enable) {
+      const appView = document.getElementById('app-view');
+      const widgetView = document.getElementById('widget-view');
+      if (enable) {
+        renderWidgetView();
+        appView.classList.add('hidden');
+        widgetView.classList.remove('hidden');
+      } else {
+        widgetView.classList.add('hidden');
+        appView.classList.remove('hidden');
+      }
+    }
+
+    // Market Switcher (Checklist Tab)
+    function setMarket(m) {
+      state.market = m;
+      const btnTW = document.getElementById('btn-market-TW');
+      const btnUS = document.getElementById('btn-market-US');
+      if (m === 'TW') {
+        btnTW.className = 'py-2 rounded-lg text-sm font-bold transition flex items-center justify-center gap-1.5 bg-[#1f2937] text-white shadow';
+        btnUS.className = 'py-2 rounded-lg text-sm font-bold transition flex items-center justify-center gap-1.5 text-gray-400 hover:text-gray-200';
+      } else {
+        btnUS.className = 'py-2 rounded-lg text-sm font-bold transition flex items-center justify-center gap-1.5 bg-[#1f2937] text-white shadow';
+        btnTW.className = 'py-2 rounded-lg text-sm font-bold transition flex items-center justify-center gap-1.5 text-gray-400 hover:text-gray-200';
+      }
+      recalculate();
+    }
+
+    // Position Sizing & R:R Calculation
+    function recalculate() {
+      const entry = parseFloat(document.getElementById('inp-entry').value);
+      const stop = parseFloat(document.getElementById('inp-stop').value);
+      const t1 = parseFloat(document.getElementById('inp-target1').value);
+      const t2 = parseFloat(document.getElementById('inp-target2').value);
+
+      const oneR = state.market === 'TW' ? state.settings.tw1R : state.settings.us1R;
+      const curr = state.market === 'TW' ? 'NT$' : 'US$';
+      document.getElementById('calc-1r-display').textContent = `1R = ${curr}${oneR.toLocaleString()}`;
+
+      let riskPerShare = 0;
+      let riskPct = 0;
+      let rr = 0;
+      let shares = 0;
+      let validRR = false;
+
+      if (!isNaN(entry) && !isNaN(stop) && entry > stop && stop > 0) {
+        riskPerShare = entry - stop;
+        riskPct = (riskPerShare / entry) * 100;
+        shares = Math.floor((oneR / riskPerShare) / 2) * 2;
+        if (!isNaN(t1) && t1 > entry) {
+          rr = (t1 - entry) / riskPerShare;
+          validRR = rr >= 3.0;
+        }
+      }
+
+      state.calc = { riskPerShare, riskPct, rr, shares, validRR };
+
+      // Update Calculator UI
+      document.getElementById('res-risk-share').textContent = riskPerShare > 0 ? `${curr}${riskPerShare.toFixed(2)}` : '--';
+      document.getElementById('res-risk-pct').textContent = riskPct > 0 ? `${riskPct.toFixed(2)}%` : '--%';
+
+      const rrEl = document.getElementById('res-rr');
+      if (rr > 0) {
+        rrEl.textContent = `${rr.toFixed(2)} : 1`;
+        rrEl.className = rr >= 3.0 ? 'text-sm font-extrabold text-emerald-400' : 'text-sm font-extrabold text-red-500';
+      } else {
+        rrEl.textContent = '-- : 1';
+        rrEl.className = 'text-sm font-extrabold text-gray-500';
+      }
+
+      document.getElementById('res-shares').textContent = `${shares} 股`;
+
+      const half = shares / 2;
+      if (shares >= 2 && !isNaN(t1) && t1 > 0) {
+        const profit1 = (t1 - entry) * half;
+        document.getElementById('res-batch1').textContent = `出 ${half} 股 @ ${t1} (+${curr}${Math.round(profit1).toLocaleString()})`;
+      } else {
+        document.getElementById('res-batch1').textContent = '--';
+      }
+
+      if (shares >= 2) {
+        const t2Text = !isNaN(t2) && t2 > 0 ? `@ ${t2}` : '依趨勢抱單';
+        document.getElementById('res-batch2').textContent = `留 ${half} 股，移防 ${entry} ${t2Text}`;
+      } else {
+        document.getElementById('res-batch2').textContent = '--';
+      }
+
+      // HARD-LOCK GUARDRAIL: If R:R < 3.0, force c6 = false
+      if (!validRR) {
+        state.checklist.c6 = false;
+      }
+
+      renderChecklist();
+      evaluateVerdict();
+    }
+
+    // Render 6-Item Checklist
+    function renderChecklist() {
+      const container = document.getElementById('checklist-items');
+      const isC6Locked = !state.calc.validRR;
+
+      container.innerHTML = CHECKLIST_DEF.map(item => {
+        const isYes = state.checklist[item.id];
+        const locked = item.id === 'c6' && isC6Locked;
+
+        return `
+          <div class="bg-[#0b0f14] border ${locked ? 'border-red-500/40' : 'border-gray-800/90'} rounded-xl p-3 flex items-center justify-between gap-3">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-gray-800 text-gray-300">${item.num}</span>
+                <span class="text-sm font-bold text-white">${item.title}</span>
+                ${locked ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30">🔒 賺賠比 &lt; 3.0 強制鎖定</span>' : ''}
+              </div>
+              <div class="text-xs text-gray-400 mt-1 leading-snug">${item.desc}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                onclick="toggleCheck('${item.id}', true)"
+                ${locked ? 'disabled' : ''}
+                class="w-10 h-10 rounded-xl font-extrabold text-sm transition ${
+                  locked
+                    ? 'bg-gray-900 text-gray-600 border border-gray-800 cursor-not-allowed'
+                    : isYes
+                      ? 'bg-emerald-500 text-white shadow-md shadow-emerald-900/40'
+                      : 'bg-[#141a22] text-gray-400 border border-gray-700 hover:border-gray-500'
+                }">Y</button>
+              <button
+                onclick="toggleCheck('${item.id}', false)"
+                class="w-10 h-10 rounded-xl font-extrabold text-sm transition ${
+                  !isYes
+                    ? (locked ? 'bg-red-500/20 text-red-400 border border-red-500/50' : 'bg-[#1f2937] text-white border border-gray-600')
+                    : 'bg-[#141a22] text-gray-500 border border-gray-800 hover:border-gray-600'
+                }">N</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const yesCount = Object.values(state.checklist).filter(Boolean).length;
+      document.getElementById('checklist-score').textContent = `${yesCount} / 6`;
+    }
+
+    function toggleCheck(id, val) {
+      if (id === 'c6' && val === true && !state.calc.validRR) {
+        showToast('賺賠比未達 3.0，系統已強制鎖定不可勾選 Y', 'error');
+        return;
+      }
+      state.checklist[id] = val;
+      renderChecklist();
+      evaluateVerdict();
+    }
+
+    // Evaluate Final Verdict & Anti-Error Guardrails
+    function evaluateVerdict() {
+      const note = (document.getElementById('inp-note').value || '').trim();
+      const hasWaitingKeyword = /等待|尚未|站上|突破|回測/.test(note);
+      const warnBanner = document.getElementById('waiting-warning-banner');
+
+      // Show amber warning if waiting keywords exist while c3 (慣性) is Y
+      if (hasWaitingKeyword && state.checklist.c3) {
+        warnBanner.classList.remove('hidden');
+      } else {
+        warnBanner.classList.add('hidden');
+      }
+
+      const allYes = Object.values(state.checklist).every(Boolean);
+      const validRR = state.calc.validRR;
+      const rr = state.calc.rr;
+
+      const card = document.getElementById('verdict-card');
+      const icon = document.getElementById('verdict-icon');
+      const title = document.getElementById('verdict-title');
+      const desc = document.getElementById('verdict-desc');
+      const btnLog = document.getElementById('btn-log-trade');
+
+      if (!validRR) {
+        // HARD-LOCK RED STATE
+        card.className = 'rounded-2xl p-4 border bg-red-950/30 border-red-500/50 text-red-200 transition-all';
+        icon.textContent = '⛔';
+        title.textContent = '賺賠比不足，強制禁止建倉';
+        title.className = 'text-base font-extrabold text-red-400';
+        desc.textContent = rr > 0
+          ? `目前賺賠比 ${rr.toFixed(2)} : 1 未達 3.0 低標，系統已鎖定防呆，請先加入自選劇本追蹤，等待更佳進場位置。`
+          : '請先輸入有效的進場價、防守價與短壓目標 1，並確認賺賠比 ≥ 3.0。';
+        btnLog.disabled = true;
+      } else if (allYes && validRR) {
+        // ALL GREEN STATE
+        card.className = 'rounded-2xl p-4 border bg-emerald-950/30 border-emerald-500/50 text-emerald-100 transition-all';
+        icon.textContent = '✅';
+        title.textContent = '條件齊備，准許建倉';
+        title.className = 'text-base font-extrabold text-emerald-400';
+        desc.textContent = '請嚴格依上方偶數股數與出一留一計畫執行。';
+        btnLog.disabled = false;
+      } else {
+        // PARTIAL / WAITING STATE
+        card.className = 'rounded-2xl p-4 border bg-amber-950/25 border-amber-500/40 text-amber-100 transition-all';
+        icon.textContent = '⏳';
+        title.textContent = '檢核尚未全數通過，暫緩建倉';
+        title.className = 'text-base font-extrabold text-amber-400';
+        desc.textContent = '仍有檢核項目為 N，建議先點「加入自選劇本」追蹤，等所有條件滿足再進場。';
+        btnLog.disabled = true;
+      }
+    }
+
+    // Image Upload Handler (Max 2 images)
+    function handleImageUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+
+      const remaining = 2 - state.images.length;
+      if (remaining <= 0) {
+        showToast('最多只能上傳 2 張截圖，請先刪除舊圖', 'warn');
+        event.target.value = '';
+        return;
+      }
+
+      files.slice(0, remaining).forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const dataUrl = e.target.result;
+          const base64 = dataUrl.split(',')[1];
+          state.images.push({
+            mimeType: file.type || 'image/jpeg',
+            base64,
+            dataUrl
+          });
+          renderThumbnails();
+        };
+        reader.readAsDataURL(file);
+      });
+      event.target.value = '';
+    }
+
+    function renderThumbnails() {
+      const container = document.getElementById('ai-thumbnails');
+      if (state.images.length === 0) {
+        container.classList.add('hidden');
+        container.innerHTML = '';
+        return;
+      }
+      container.classList.remove('hidden');
+      container.innerHTML = state.images.map((img, idx) => `
+        <div class="relative rounded-xl overflow-hidden border border-gray-700 bg-[#0b0f14] aspect-video">
+          <img src="${img.dataUrl}" class="w-full h-full object-cover" alt="圖 ${idx + 1}" />
+          <span class="absolute top-1.5 left-1.5 text-[10px] font-bold px-2 py-0.5 rounded bg-black/75 text-white">圖 ${idx + 1}</span>
+          <button onclick="removeImage(${idx})" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/75 hover:bg-red-600 text-white text-xs flex items-center justify-center transition">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function removeImage(idx) {
+      state.images.splice(idx, 1);
+      renderThumbnails();
+    }
+
+    // Call Google Gemini API for Screenshot Analysis (strictly preserving gemini-3.5-flash-lite)
+    async function runAiAnalysis() {
+      const apiKey = (localStorage.getItem(KEYS.API_KEY) || '').trim();
+      if (!apiKey) {
+        showToast('請先至右下角「設定」填入 Gemini API Key', 'error');
+        switchTab('settings');
+        return;
+      }
+      if (state.images.length === 0) {
+        showToast('請先上傳至少 1 張 K 線截圖', 'warn');
+        return;
+      }
+
+      const btn = document.getElementById('btn-ai-analyze');
+      const originalText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<svg class="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>AI 判讀中...</span>`;
+
+      const promptText = `你是一位嚴格執行「裸K交易系統（大刻度定戰場、小刻度找防守、以損定倉）」的專業交易員。請分析附上的 K 線截圖，並嚴格回傳純 JSON（不要包含 markdown 標記或額外文字），欄位如下：
+{
+  "symbol": "標的代號或名稱（例如 SNDK 或 2330）",
+  "market": "TW 或 US",
+  "weeklyBoundary": "週線支撐~壓力邊界（例如 80.00 ~ 125.00）",
+  "entryType": "標準圖、破底翻、互換位 或 回測支撐 其中之一",
+  "entryPrice": 數字（建議進場價）,
+  "stopPrice": 數字（防守價，須低於進場價）,
+  "target1": 數字（短壓目標 1）,
+  "target2": 數字（延伸目標 2）,
+  "conclusion": "簡短精準的結構判讀結論（繁體中文）",
+  "waitingScript": "具體的等待觸發劇本與失效條件（繁體中文）",
+  "checklist": {
+    "c1": true或false,
+    "c2": true或false,
+    "c3": true或false,
+    "c4": true或false,
+    "c5": true或false,
+    "c6": true或false
+  }
+}
+
+【強制防呆規則，必須嚴格遵守】：
+1. 如果 waitingScript 或 conclusion 中包含需要等待未來觸發的條件（例如「等待」、「站上」、「突破」、「回測」、「尚未」），代表日線慣性尚未確認，checklist.c3 必須為 false。
+2. 請先自行計算賺賠比 R:R = (target1 - entryPrice) / (entryPrice - stopPrice)。只要 R:R < 3.0，checklist.c6 必須為 false，絕不可填 true。`;
+
+      const parts = [{ text: promptText }];
+      state.images.forEach(img => {
+        parts.push({
+          inline_data: {
+            mime_type: img.mimeType,
+            data: img.base64
+          }
+        });
+      });
+
+      const models = ['gemini-3.5-flash-lite'];
+      let data = null;
+      let lastError = '';
+
+      for (const model of models) {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: { responseMimeType: 'application/json' }
+            })
+          });
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            lastError = errJson?.error?.message || `HTTP ${res.status}`;
+            continue;
+          }
+          const json = await res.json();
+          const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+          data = JSON.parse(cleaned);
+          break;
+        } catch (err) {
+          lastError = err.message;
+        }
+      }
+
+      btn.disabled = false;
+      btn.innerHTML = originalText;
+
+      if (!data) {
+        showToast(`AI 判讀失敗：${lastError || '請檢查 API Key 與網路'}`, 'error');
+        return;
+      }
+
+      // Fill Form Fields
+      if (data.market === 'TW' || data.market === 'US') setMarket(data.market);
+      if (data.symbol) document.getElementById('inp-symbol').value = data.symbol;
+      if (data.weeklyBoundary) document.getElementById('inp-boundary').value = data.weeklyBoundary;
+      if (data.entryType) {
+        const sel = document.getElementById('inp-entry-type');
+        const opts = Array.from(sel.options).map(o => o.value);
+        if (opts.includes(data.entryType)) sel.value = data.entryType;
+      }
+      if (data.entryPrice) document.getElementById('inp-entry').value = data.entryPrice;
+      if (data.stopPrice) document.getElementById('inp-stop').value = data.stopPrice;
+      if (data.target1) document.getElementById('inp-target1').value = data.target1;
+      if (data.target2) document.getElementById('inp-target2').value = data.target2;
+      if (data.waitingScript) document.getElementById('inp-note').value = data.waitingScript;
+
+      // Display AI Result Card
+      const resCard = document.getElementById('ai-result-card');
+      resCard.classList.remove('hidden');
+      document.getElementById('ai-result-badge').textContent = data.entryType || '標準圖';
+      document.getElementById('ai-conclusion-text').textContent = data.conclusion || '已完成結構分析。';
+      document.getElementById('ai-script-text').textContent = data.waitingScript || '無額外等待劇本。';
+
+      // Apply Checklist Booleans (with client-side safety override)
+      if (data.checklist) {
+        ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'].forEach(k => {
+          state.checklist[k] = Boolean(data.checklist[k]);
+        });
+      }
+
+      // Client-side double check for waiting script -> force c3 false if waiting
+      const combinedText = `${data.conclusion || ''} ${data.waitingScript || ''}`;
+      if (/等待|尚未|站上|突破|回測/.test(combinedText)) {
+        state.checklist.c3 = false;
+      }
+
+      // Recalculate will enforce R:R >= 3.0 hard lock on c6 and verdict
+      recalculate();
+      showToast('AI 判讀完成，已自動填入表單');
+    }
+
+    // Reset Checklist Form
+    function resetChecklistForm(silent = false) {
+      document.getElementById('inp-symbol').value = '';
+      document.getElementById('inp-boundary').value = '';
+      document.getElementById('inp-entry').value = '';
+      document.getElementById('inp-stop').value = '';
+      document.getElementById('inp-target1').value = '';
+      document.getElementById('inp-target2').value = '';
+      document.getElementById('inp-note').value = '';
+      document.getElementById('ai-result-card').classList.add('hidden');
+      state.images = [];
+      renderThumbnails();
+      state.checklist = { c1: false, c2: false, c3: false, c4: false, c5: false, c6: false };
+      recalculate();
+      if (!silent) showToast('已清空表單');
+    }
+
+    // =========================================================
+    // SCREENER TAB LOGIC (Tab 6)
+    // =========================================================
+    function initScreenerUI() {
+      document.getElementById('scr-exclude-semi').checked = Boolean(state.screener.prefs.excludeSemi);
+      document.getElementById('scr-exclude-list').value = state.screener.prefs.excludeList ?? 'MU, SNDK, SKHY';
+      setScreenerMarket('US', false);
+      setScreenerMode('mode_a');
+      renderPresetsBar();
+    }
+
+    function renderPresetsBar() {
+      const bar = document.getElementById('scr-presets-bar');
+      const allPresets = [...BUILTIN_SCREENER_PRESETS, ...state.screener.customPresets];
+      bar.innerHTML = allPresets.map(p => {
+        if (p.builtin) {
+          return `
+            <button type="button" onclick="applyPreset('${escapeHtml(p.id)}')" class="text-[11px] px-2.5 py-1 rounded-lg bg-[#0b0f14] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition active:scale-95">
+              ${escapeHtml(p.name)}
+            </button>
+          `;
+        }
+        return `
+          <div class="inline-flex items-center rounded-lg bg-emerald-500/10 border border-emerald-500/35 overflow-hidden">
+            <button type="button" onclick="applyPreset('${escapeHtml(p.id)}')" class="text-[11px] px-2.5 py-1 text-emerald-300 hover:bg-emerald-500/20 font-semibold transition">
+              ⭐ ${escapeHtml(p.name)}
+            </button>
+            <button type="button" onclick="deleteCustomPreset('${escapeHtml(p.id)}')" title="刪除此預設" class="text-[10px] px-1.5 py-1 text-gray-400 hover:text-red-400 hover:bg-red-900/30 transition">✕</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleSavePresetBox(forceState) {
+      const box = document.getElementById('scr-save-preset-box');
+      const show = typeof forceState === 'boolean' ? forceState : box.classList.contains('hidden');
+      box.classList.toggle('hidden', !show);
+      if (show) {
+        const inp = document.getElementById('scr-preset-name');
+        inp.value = '';
+        inp.focus();
+      }
+    }
+
+    function saveCustomPreset() {
+      const name = (document.getElementById('scr-preset-name').value || '').trim();
+      if (!name) {
+        showToast('請輸入預設名稱', 'warn');
+        return;
+      }
+      saveScreenerPrefs();
+      const preset = {
+        id: 'custom_' + Date.now(),
+        builtin: false,
+        name,
+        market: state.screener.market,
+        mode: state.screener.mode,
+        US: { ...state.screener.prefs.US },
+        TW: { ...state.screener.prefs.TW },
+        excludeSemi: document.getElementById('scr-exclude-semi').checked,
+        excludeList: document.getElementById('scr-exclude-list').value
+      };
+      state.screener.customPresets.push(preset);
+      localStorage.setItem(KEYS.SCREENER_PRESETS, JSON.stringify(state.screener.customPresets));
+      renderPresetsBar();
+      toggleSavePresetBox(false);
+      showToast(`已儲存自訂預設「${name}」`);
+    }
+
+    function deleteCustomPreset(id) {
+      state.screener.customPresets = state.screener.customPresets.filter(p => p.id !== id);
+      localStorage.setItem(KEYS.SCREENER_PRESETS, JSON.stringify(state.screener.customPresets));
+      renderPresetsBar();
+      showToast('已刪除自訂預設');
+    }
+
+    function applyPreset(id) {
+      const preset = [...BUILTIN_SCREENER_PRESETS, ...state.screener.customPresets].find(p => p.id === id);
+      if (!preset) return;
+
+      const targetMarket = preset.market || state.screener.market;
+      if (preset.US) state.screener.prefs.US = { ...state.screener.prefs.US, ...preset.US };
+      if (preset.TW) state.screener.prefs.TW = { ...state.screener.prefs.TW, ...preset.TW };
+      state.screener.prefs.excludeSemi = Boolean(preset.excludeSemi);
+      state.screener.prefs.excludeList = preset.excludeList ?? '';
+
+      document.getElementById('scr-exclude-semi').checked = state.screener.prefs.excludeSemi;
+      document.getElementById('scr-exclude-list').value = state.screener.prefs.excludeList;
+      setScreenerMarket(targetMarket, false);
+      setScreenerMode(preset.mode || 'mode_a');
+      saveScreenerPrefs();
+      showToast(`已套用預設「${preset.name}」`);
+    }
+
+    function setScreenerMarket(m, persist = true) {
+      if (persist) saveScreenerPrefs();
+      state.screener.market = m;
+      const btnUS = document.getElementById('scr-btn-US');
+      const btnTW = document.getElementById('scr-btn-TW');
+      if (m === 'US') {
+        btnUS.className = 'py-2 rounded-lg text-sm font-bold transition flex items-center justify-center gap-1.5 bg-[#1f2937] text-white shadow';
+        btnTW.className = 'py-2 rounded-lg text-sm font-bold transition flex items-center justify-center gap-1.5 text-gray-400 hover:text-gray-200';
+        document.getElementById('scr-lbl-mcap').textContent = '市值門檻（億 USD）';
+        document.getElementById('scr-lbl-vol').textContent = '流動性門檻（股）';
+        document.getElementById('scr-lbl-turnover').textContent = '日成交額（百萬 USD）';
+      } else {
+        btnTW.className = 'py-2 rounded-lg text-sm font-bold transition flex items-center justify-center gap-1.5 bg-[#1f2937] text-white shadow';
+        btnUS.className = 'py-2 rounded-lg text-sm font-bold transition flex items-center justify-center gap-1.5 text-gray-400 hover:text-gray-200';
+        document.getElementById('scr-lbl-mcap').textContent = '市值門檻（億 TWD）';
+        document.getElementById('scr-lbl-vol').textContent = '流動性門檻（張，1張=1,000股）';
+        document.getElementById('scr-lbl-turnover').textContent = '日成交額（億 TWD）';
+      }
+
+      const p = state.screener.prefs[m];
+      document.getElementById('scr-mcap').value = p.mcap;
+      document.getElementById('scr-vol').value = p.vol;
+      document.getElementById('scr-turnover').value = p.turnover ?? 0;
+      document.getElementById('scr-relvol').value = p.relVol;
+      document.getElementById('scr-bias-enable').checked = p.biasEnable;
+      document.getElementById('scr-bias-max').value = p.biasMax;
+      toggleBiasInput();
+    }
+
+    function setScreenerMode(mode) {
+      state.screener.mode = mode;
+      const btnA = document.getElementById('scr-mode-a');
+      const btnB = document.getElementById('scr-mode-b');
+      const desc = document.getElementById('scr-mode-desc');
+      const biasBox = document.getElementById('scr-bias-box');
+
+      if (mode === 'mode_a') {
+        btnA.className = 'py-2 px-2 rounded-lg text-xs font-bold transition bg-emerald-600/25 border border-emerald-500/40 text-emerald-300';
+        btnB.className = 'py-2 px-2 rounded-lg text-xs font-bold transition text-gray-400 hover:text-gray-200 border border-transparent';
+        desc.innerHTML = '<span class="text-emerald-400 font-bold">模式 A（預設）：</span>主要上市、符合市值與流動性／日成交額門檻、收盤價 &gt; 20 週均線 (SMA 20W)、相對成交量達標，且可控制 20W 乖離率上限避免追高。';
+        biasBox.classList.remove('opacity-40', 'pointer-events-none');
+      } else {
+        btnB.className = 'py-2 px-2 rounded-lg text-xs font-bold transition bg-amber-500/20 border border-amber-500/40 text-amber-300';
+        btnA.className = 'py-2 px-2 rounded-lg text-xs font-bold transition text-gray-400 hover:text-gray-200 border border-transparent';
+        desc.innerHTML = '<span class="text-amber-400 font-bold">模式 B（低檔反彈）：</span>保留市值與流動性／日成交額門檻，改篩「收盤低於 20 週線（或 60 日線），但已站上 5 日或 20 日均線且放量」的止跌反彈候選。';
+        biasBox.classList.add('opacity-40', 'pointer-events-none');
+      }
+    }
+
+    function toggleBiasInput() {
+      const enabled = document.getElementById('scr-bias-enable').checked;
+      document.getElementById('scr-bias-max').disabled = !enabled;
+    }
+
+    function saveScreenerPrefs() {
+      const m = state.screener.market;
+      state.screener.prefs[m] = {
+        mcap: parseFloat(document.getElementById('scr-mcap').value) || 0,
+        vol: parseFloat(document.getElementById('scr-vol').value) || 0,
+        turnover: parseFloat(document.getElementById('scr-turnover').value) || 0,
+        relVol: parseFloat(document.getElementById('scr-relvol').value) || 0,
+        biasEnable: document.getElementById('scr-bias-enable').checked,
+        biasMax: parseFloat(document.getElementById('scr-bias-max').value) || 15
+      };
+      state.screener.prefs.excludeSemi = document.getElementById('scr-exclude-semi').checked;
+      state.screener.prefs.excludeList = document.getElementById('scr-exclude-list').value;
+      try {
+        localStorage.setItem(KEYS.SCREENER_PREFS, JSON.stringify(state.screener.prefs));
+      } catch (e) {
+        console.error('Save screener prefs failed:', e);
+      }
+    }
+
+    function resetManualExcludes() {
+      document.getElementById('scr-exclude-list').value = 'MU, SNDK, SKHY';
+      saveScreenerPrefs();
+      showToast('已重設手動排除清單為 MU, SNDK, SKHY');
+    }
+
+    function clearManualExcludes() {
+      document.getElementById('scr-exclude-list').value = '';
+      saveScreenerPrefs();
+      showToast('已清空手動排除清單');
+    }
+
+    function isSemiOrMemoryClient(row) {
+      const sym = String(row.symbol || '').toUpperCase();
+      if (SEMI_MEMORY_TICKERS_CLIENT.has(sym)) return true;
+      const blob = `${row.name || ''} ${row.industry || ''} ${row.sector || ''}`.toLowerCase();
+      return SEMI_MEMORY_KEYWORDS_CLIENT.some(kw => blob.includes(kw));
+    }
+
+    function filterStaticRowsClient(rawRows, payload) {
+      const isTw = payload.market === 'TW';
+      const minVolShares = isTw ? payload.min_volume * 1000 : payload.min_volume;
+      const manualExcludes = new Set((payload.exclude_symbols || []).map(s => normalizeSymbolClient(s, payload.market)));
+
+      return rawRows.filter(r => {
+        const sym = normalizeSymbolClient(r.symbol, payload.market);
+        if (manualExcludes.has(sym)) return false;
+        if (payload.exclude_semi_memory && isSemiOrMemoryClient(r)) return false;
+        if (r.market_cap_yi != null && r.market_cap_yi < payload.min_market_cap_yi) return false;
+        if ((r.volume_shares ?? 0) < minVolShares) return false;
+        const tVal = r.turnover_val != null
+          ? r.turnover_val
+          : ((r.close || 0) * (r.volume_shares || 0)) / (isTw ? 1e8 : 1e6);
+        if (payload.min_turnover > 0 && tVal < payload.min_turnover) return false;
+        if ((r.rel_vol ?? 0) < payload.min_rel_vol) return false;
+        if (payload.mode === 'mode_a' && payload.enable_bias_filter && r.bias_20w_pct != null) {
+          if (r.bias_20w_pct > payload.max_bias_pct) return false;
+        }
+        return true;
+      });
+    }
+
+    async function runScreener() {
+      saveScreenerPrefs();
+      if (state.backendOnline === false && !state.staticDataAvailable) {
+        showToast('目前為離線靜態模式，請在本機啟動後端（start_v21_app.bat）', 'warn');
+        return;
+      }
+
+      const btn = document.getElementById('btn-run-screener');
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<svg class="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>盤後掃描中...</span>`;
+
+      const excludeRaw = (document.getElementById('scr-exclude-list').value || '')
+        .split(/[\s,，;；]+/)
+        .map(s => s.trim().toUpperCase())
+        .filter(Boolean);
+
+      const payload = {
+        market: state.screener.market,
+        mode: state.screener.mode,
+        min_market_cap_yi: Math.max(0, parseFloat(document.getElementById('scr-mcap').value) || 0),
+        min_volume: Math.max(0, parseFloat(document.getElementById('scr-vol').value) || 0),
+        min_turnover: Math.max(0, parseFloat(document.getElementById('scr-turnover').value) || 0),
+        min_rel_vol: Math.max(0, parseFloat(document.getElementById('scr-relvol').value) || 0),
+        enable_bias_filter: document.getElementById('scr-bias-enable').checked,
+        max_bias_pct: Math.max(0, parseFloat(document.getElementById('scr-bias-max').value) || 15),
+        exclude_semi_memory: document.getElementById('scr-exclude-semi').checked,
+        exclude_symbols: excludeRaw,
+        limit: 120
+      };
+
+      try {
+        let data = null;
+
+        if (state.backendOnline === false && state.staticDataAvailable) {
+          // Static snapshot mode (GitHub Actions + Netlify)
+          const staticUrl = `./data/screener_${payload.market}_${payload.mode}.json`;
+          const sRes = await fetch(staticUrl, { cache: 'no-store' });
+          if (!sRes.ok) throw new Error(`讀取靜態檔失敗 (${sRes.status})`);
+          const snap = await sRes.json();
+          const filtered = filterStaticRowsClient(snap.results || [], payload);
+          data = {
+            ...snap,
+            source: 'static_snapshot',
+            source_label: '📦 每日靜態快照（前端即時過濾）',
+            source_note: `資料來源：GitHub Actions 靜態快照（原始來源 ${snap.source}）｜幣別：${snap.currency}｜成交量單位：${snap.volume_unit}`,
+            updated_at: snap.generated_at_tw || snap.updated_at || '',
+            total_matched: filtered.length,
+            returned: filtered.length,
+            results: filtered
+          };
+        } else {
+          const res = await fetch('/api/screener', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            throw new Error(errBody.error || `HTTP ${res.status}`);
+          }
+
+          data = await res.json();
+          if (!data.ok) {
+            throw new Error(data.error || '選股請求失敗');
+          }
+          state.backendOnline = true;
+          document.getElementById('scr-offline-banner').classList.add('hidden');
+        }
+
+        state.screener.results = data.results || [];
+        state.screener.meta = data;
+        state.screener.sortBy = 'rel_vol';
+        state.screener.sortAsc = false;
+
+        const badge = document.getElementById('scr-source-badge');
+        badge.classList.remove('hidden');
+        badge.textContent = data.source_label || data.source;
+        badge.className = data.source === 'tradingview'
+          ? 'text-[11px] px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold'
+          : data.source === 'static_snapshot'
+            ? 'text-[11px] px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-300 font-bold'
+            : 'text-[11px] px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold';
+
+        document.getElementById('scr-result-count').textContent = `${data.returned} / ${data.total_matched} 檔`;
+        document.getElementById('scr-meta-note').textContent = `${data.source_note}｜更新：${data.updated_at}`;
+
+        renderScreenerTable();
+        showToast(`篩選完成：共找到 ${data.total_matched} 檔標的`);
+      } catch (err) {
+        if (err.name === 'TypeError' || String(err.message).includes('Failed to fetch')) {
+          setOfflineUI();
+          showToast('目前為離線靜態模式，請在本機啟動後端', 'warn');
+        } else {
+          showToast(`選股失敗：${err.message}`, 'error');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+      }
+    }
+
+    function sortScreener(field) {
+      if (state.screener.sortBy === field) {
+        state.screener.sortAsc = !state.screener.sortAsc;
+      } else {
+        state.screener.sortBy = field;
+        state.screener.sortAsc = field === 'symbol' || field === 'name' || field === 'industry';
+      }
+      renderScreenerTable();
+    }
+
+    function renderScreenerTable() {
+      const tbody = document.getElementById('scr-table-body');
+      const rows = [...state.screener.results];
+      const field = state.screener.sortBy;
+      const asc = state.screener.sortAsc;
+
+      // Update sort indicators
+      ['symbol', 'name', 'industry', 'close', 'change_pct', 'rel_vol', 'turnover_val', 'market_cap_yi', 'bias_20w_pct'].forEach(f => {
+        const el = document.getElementById(`sort-${f}`);
+        if (el) el.textContent = f === field ? (asc ? '▲' : '▼') : '';
+      });
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="py-10 text-center text-gray-500">查無符合條件的標的，建議放寬市值、成交量、日成交額或乖離率門檻再試。</td></tr>`;
+        return;
+      }
+
+      rows.sort((a, b) => {
+        const va = a[field];
+        const vb = b[field];
+        if (va == null && vb == null) return 0;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        if (typeof va === 'string') {
+          return asc ? va.localeCompare(vb) : vb.localeCompare(va);
+        }
+        return asc ? va - vb : vb - va;
+      });
+
+      const mkt = state.screener.meta?.market || state.screener.market;
+      const currPrefix = mkt === 'TW' ? 'NT$' : 'US$';
+      const capUnit = mkt === 'TW' ? '億 TWD' : '億 USD';
+      const turnoverUnit = mkt === 'TW' ? '億 TWD' : 'M USD';
+
+      tbody.innerHTML = rows.map(r => {
+        const chgColor = r.change_pct > 0 ? 'text-emerald-400' : r.change_pct < 0 ? 'text-red-400' : 'text-gray-300';
+        const chgPrefix = r.change_pct > 0 ? '+' : '';
+        const biasVal = r.bias_20w_pct != null ? `${r.bias_20w_pct > 0 ? '+' : ''}${r.bias_20w_pct.toFixed(2)}%` : '--';
+        const biasColor = r.bias_20w_pct == null ? 'text-gray-500' : r.bias_20w_pct >= 0 ? 'text-emerald-300' : 'text-amber-300';
+        const volText = mkt === 'TW'
+          ? `${(r.volume_lots ?? 0).toLocaleString()} 張`
+          : `${(r.volume_shares ?? 0).toLocaleString()} 股`;
+        const tVal = r.turnover_val != null
+          ? r.turnover_val
+          : Number((((r.close || 0) * (r.volume_shares || 0)) / (mkt === 'TW' ? 1e8 : 1e6)).toFixed(2));
+        const sigBadges = (r.signals || []).map(s =>
+          `<span class="inline-block text-[10px] px-1.5 py-0.5 rounded bg-gray-800 text-gray-300 border border-gray-700">${escapeHtml(s)}</span>`
+        ).join(' ');
+
+        return `
+          <tr class="hover:bg-[#141a22]/90 transition">
+            <td class="py-2.5 px-3 align-middle">
+              <div class="font-extrabold text-white">${escapeHtml(r.symbol)}</div>
+              <div class="flex flex-wrap gap-1 mt-0.5">${sigBadges}</div>
+            </td>
+            <td class="py-2.5 px-3 align-middle max-w-[180px]">
+              <div class="text-gray-200 font-medium truncate" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</div>
+              <div class="text-[10px] text-gray-500">${escapeHtml(r.exchange || '')}</div>
+            </td>
+            <td class="py-2.5 px-3 align-middle max-w-[150px]">
+              <div class="text-gray-400 truncate" title="${escapeHtml(r.industry)}">${escapeHtml(r.industry)}</div>
+            </td>
+            <td class="py-2.5 px-3 align-middle text-right font-bold text-white whitespace-nowrap">
+              ${currPrefix}${Number(r.close).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </td>
+            <td class="py-2.5 px-3 align-middle text-right font-bold whitespace-nowrap ${chgColor}">
+              ${chgPrefix}${Number(r.change_pct).toFixed(2)}%
+            </td>
+            <td class="py-2.5 px-3 align-middle text-right whitespace-nowrap">
+              <div class="font-bold text-amber-300">${Number(r.rel_vol).toFixed(2)}x</div>
+              <div class="text-[10px] text-gray-500">${volText}</div>
+            </td>
+            <td class="py-2.5 px-3 align-middle text-right whitespace-nowrap text-sky-300 font-semibold">
+              ${tVal.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 })} ${turnoverUnit}
+            </td>
+            <td class="py-2.5 px-3 align-middle text-right whitespace-nowrap text-gray-200 font-medium">
+              ${r.market_cap_yi != null ? `${Number(r.market_cap_yi).toLocaleString()} ${capUnit}` : '--'}
+            </td>
+            <td class="py-2.5 px-3 align-middle text-right whitespace-nowrap">
+              <div class="font-bold ${biasColor}">${biasVal}</div>
+              <div class="text-[10px] text-gray-500">${r.sma20_w != null ? `20W: ${r.sma20_w}` : ''}</div>
+            </td>
+            <td class="py-2.5 px-3 align-middle whitespace-nowrap">
+              <div class="flex items-center justify-center gap-1.5">
+                <a href="${escapeHtml(r.tv_url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-[#141a22] hover:bg-gray-800 border border-gray-700 text-gray-200 text-[11px] font-bold transition">
+                  TradingView 圖表
+                </a>
+                <button onclick="sendScreenerRowToCheck('${escapeHtml(r.symbol)}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold transition">
+                  帶入檢核
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function sendScreenerRowToCheck(symbol) {
+      const row = state.screener.results.find(x => x.symbol === symbol);
+      const mkt = state.screener.meta?.market || state.screener.market;
+      const modeName = (state.screener.meta?.mode || state.screener.mode) === 'mode_a'
+        ? '模式A(20W多頭放量)'
+        : '模式B(低檔止跌反彈)';
+      const curr = mkt === 'TW' ? 'NT$' : 'US$';
+
+      resetChecklistForm(true);
+      setMarket(mkt);
+      document.getElementById('inp-symbol').value = symbol;
+
+      if (row) {
+        const biasStr = row.bias_20w_pct != null ? `｜20W乖離 ${row.bias_20w_pct > 0 ? '+' : ''}${row.bias_20w_pct}%` : '';
+        const noteText = `[選股帶入｜${modeName}] 參考收盤 ${curr}${row.close}（量比 ${row.rel_vol}x${biasStr}），請確認週線邊界並上傳截圖判讀。`;
+        document.getElementById('inp-note').value = noteText;
+      }
+
+      recalculate();
+      switchTab('check');
+      showToast(`已帶入 ${mkt === 'TW' ? '台股' : '美股'} ${symbol} 至「今日檢核」`);
+    }
+
+    async function copyScreenerSymbols() {
+      if (!state.screener.results.length) {
+        showToast('目前沒有可複製的選股結果', 'warn');
+        return;
+      }
+      const text = state.screener.results.map(r => r.symbol).join(', ');
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(`已複製 ${state.screener.results.length} 檔代號至剪貼簿`);
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast(`已複製 ${state.screener.results.length} 檔代號至剪貼簿`);
+      }
+    }
+
+    function exportScreenerCsv() {
+      if (!state.screener.results.length) {
+        showToast('目前沒有可匯出的選股結果', 'warn');
+        return;
+      }
+      const mkt = state.screener.meta?.market || state.screener.market;
+      const mode = state.screener.meta?.mode || state.screener.mode;
+      const headers = ['市場', '代號', '名稱', '產業', '收盤價', '幣別', '漲跌幅(%)', '相對成交量', mkt === 'TW' ? '成交量(張)' : '成交量(股)', mkt === 'TW' ? '日成交額(億TWD)' : '日成交額(百萬USD)', '市值(億)', '20週均線', '20W乖離率(%)', 'TradingView連結'];
+      const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = [headers.map(escCsv).join(',')];
+      state.screener.results.forEach(r => {
+        lines.push([
+          mkt,
+          r.symbol,
+          r.name,
+          r.industry,
+          r.close,
+          r.currency,
+          r.change_pct,
+          r.rel_vol,
+          mkt === 'TW' ? r.volume_lots : r.volume_shares,
+          r.turnover_val ?? '',
+          r.market_cap_yi,
+          r.sma20_w ?? '',
+          r.bias_20w_pct ?? '',
+          r.tv_url
+        ].map(escCsv).join(','));
+      });
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const d = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      a.href = url;
+      a.download = `screener_${mkt}_${mode}_${d}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已匯出選股結果 CSV');
+    }
+
+    // =========================================================
+    // WATCHLIST & BATCH QUOTES LOGIC
+    // =========================================================
+    function saveToWatchlist() {
+      const symbol = document.getElementById('inp-symbol').value.trim().toUpperCase();
+      if (!symbol) {
+        showToast('請先輸入標的代號或名稱', 'warn');
+        return;
+      }
+      const item = {
+        id: Date.now(),
+        date: new Date().toLocaleDateString('zh-TW'),
+        market: state.market,
+        symbol,
+        entryType: document.getElementById('inp-entry-type').value,
+        boundary: document.getElementById('inp-boundary').value.trim(),
+        entry: document.getElementById('inp-entry').value,
+        stop: document.getElementById('inp-stop').value,
+        target1: document.getElementById('inp-target1').value,
+        target2: document.getElementById('inp-target2').value,
+        note: document.getElementById('inp-note').value.trim() || '等待邊界觸發'
+      };
+      state.watchlist.unshift(item);
+      localStorage.setItem(KEYS.WATCHLIST, JSON.stringify(state.watchlist));
+      renderWatchlist();
+      renderDashboard();
+      showToast(`已將 ${symbol} 加入自選劇本`);
+    }
+
+    function normalizeSymbolClient(raw, market) {
+      let s = String(raw || '').trim().toUpperCase();
+      if (s.includes(':')) s = s.split(':')[1];
+      if (market === 'TW') s = s.replace(/\.(TW|TWO)$/i, '');
+      return s;
+    }
+
+    async function refreshWatchlistQuotes() {
+      if (state.watchlist.length === 0) {
+        showToast('目前自選清單為空，無需更新', 'warn');
+        return;
+      }
+      if (state.backendOnline === false) {
+        showToast('目前為離線靜態模式，請在本機啟動後端以更新收盤價', 'warn');
+        return;
+      }
+
+      const btn = document.getElementById('btn-refresh-quotes');
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<svg class="animate-spin h-3.5 w-3.5 text-emerald-300" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>更新中...</span>`;
+
+      try {
+        const items = state.watchlist.map(w => ({ market: w.market, symbol: w.symbol }));
+        const res = await fetch('/api/quotes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const quoteMap = data.quotes || {};
+
+        let updatedCount = 0;
+        state.watchlist.forEach(w => {
+          const norm = normalizeSymbolClient(w.symbol, w.market);
+          const q = quoteMap[`${w.market}:${norm}`];
+          if (q) {
+            w.lastPrice = q.close;
+            w.lastChangePct = q.change_pct;
+            w.lastUpdated = data.updated_at;
+            w.lastSource = q.source;
+            w.tvSymbol = q.tv_symbol || w.tvSymbol;
+            updatedCount++;
+          }
+        });
+
+        localStorage.setItem(KEYS.WATCHLIST, JSON.stringify(state.watchlist));
+        renderWatchlist();
+        renderWidgetView();
+
+        const statusEl = document.getElementById('watchlist-quote-status');
+        statusEl.classList.remove('hidden');
+        statusEl.textContent = `已更新 ${updatedCount} / ${state.watchlist.length} 檔最新收盤價（資料來源：${data.source}｜更新時間：${data.updated_at}）`;
+        showToast(`已更新 ${updatedCount} 檔自選收盤價`);
+      } catch (err) {
+        if (err.name === 'TypeError' || String(err.message).includes('Failed to fetch')) {
+          setOfflineUI();
+          showToast('目前為離線靜態模式，請在本機啟動後端', 'warn');
+        } else {
+          showToast(`更新收盤價失敗：${err.message}`, 'error');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+      }
+    }
+
+    function getWatchlistAlertBadge(w) {
+      const price = parseFloat(w.lastPrice);
+      const entry = parseFloat(w.entry);
+      const stop = parseFloat(w.stop);
+      if (isNaN(price) || price <= 0) return '';
+
+      if (!isNaN(stop) && stop > 0 && price <= stop) {
+        return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/40">🔴 已跌破防守價</span>`;
+      }
+      if (!isNaN(entry) && entry > 0) {
+        const diffPct = ((price - entry) / entry) * 100;
+        if (price >= entry) {
+          return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">🟢 已突破進場價 (+${diffPct.toFixed(1)}%)</span>`;
+        }
+        if (diffPct >= -3.0) {
+          return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">🟡 接近進場價 (${diffPct.toFixed(1)}%)</span>`;
+        }
+      }
+      if (!isNaN(stop) && stop > 0 && ((price - stop) / stop) <= 0.03) {
+        return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/40">🟠 逼近防守價</span>`;
+      }
+      if (!isNaN(entry) && entry > 0) {
+        const distPct = ((price - entry) / entry) * 100;
+        return `<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-gray-800 text-gray-400">距進場 ${distPct.toFixed(1)}%</span>`;
+      }
+      return '';
+    }
+
+    // Render Watchlist
+    function renderWatchlist() {
+      const list = document.getElementById('watchlist-list');
+      document.getElementById('watchlist-badge').textContent = `${state.watchlist.length} 檔`;
+
+      if (state.watchlist.length === 0) {
+        list.innerHTML = `<div class="bg-[#141a22] border border-gray-800 rounded-2xl p-8 text-center text-sm text-gray-500">目前沒有自選劇本，可從「檢核」頁加入追蹤。</div>`;
+        return;
+      }
+
+      list.innerHTML = state.watchlist.map(w => {
+        const curr = w.market === 'TW' ? 'NT$' : 'US$';
+        const hasQuote = w.lastPrice != null && !isNaN(parseFloat(w.lastPrice));
+        const chg = parseFloat(w.lastChangePct || 0);
+        const chgClass = chg > 0 ? 'text-emerald-400' : chg < 0 ? 'text-red-400' : 'text-gray-300';
+        const alertBadge = getWatchlistAlertBadge(w);
+        const tvSym = w.tvSymbol || (w.market === 'TW' ? `TWSE:${normalizeSymbolClient(w.symbol, 'TW')}` : normalizeSymbolClient(w.symbol, 'US'));
+        const tvUrl = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSym)}`;
+
+        return `
+          <div class="bg-[#141a22] border border-gray-800 rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs px-2 py-0.5 rounded bg-[#0b0f14] border border-gray-700 text-gray-300 font-bold">${w.market === 'TW' ? '🇹🇼 台股' : '🇺🇸 美股'}</span>
+                <span class="text-base font-extrabold text-white">${escapeHtml(w.symbol)}</span>
+                <span class="text-[11px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded">${escapeHtml(w.entryType)}</span>
+                ${alertBadge}
+              </div>
+              <span class="text-[11px] text-gray-500">${escapeHtml(w.date)}</span>
+            </div>
+
+            ${hasQuote ? `
+              <div class="flex items-center justify-between bg-[#0b0f14] border border-emerald-500/20 rounded-xl px-3 py-2 text-xs">
+                <div class="flex items-center gap-2">
+                  <span class="text-gray-400">最新收盤：</span>
+                  <span class="text-sm font-extrabold text-white">${curr}${Number(w.lastPrice).toFixed(2)}</span>
+                  <span class="font-bold ${chgClass}">${chg > 0 ? '+' : ''}${chg.toFixed(2)}%</span>
+                </div>
+                <span class="text-[10px] text-gray-500">${escapeHtml(w.lastUpdated || '')}</span>
+              </div>
+            ` : ''}
+
+            <div class="grid grid-cols-3 gap-2 text-xs bg-[#0b0f14] rounded-xl p-2.5 border border-gray-800/80">
+              <div><span class="text-gray-500">進場：</span><span class="font-bold text-gray-200">${escapeHtml(w.entry || '--')}</span></div>
+              <div><span class="text-gray-500">防守：</span><span class="font-bold text-red-400">${escapeHtml(w.stop || '--')}</span></div>
+              <div><span class="text-gray-500">短壓：</span><span class="font-bold text-emerald-400">${escapeHtml(w.target1 || '--')}</span></div>
+            </div>
+            <p class="text-xs text-gray-300 leading-relaxed">📌 ${escapeHtml(w.note)}</p>
+            <div class="flex gap-2 pt-1">
+              <button onclick="loadWatchlistToCheck(${w.id})" class="flex-1 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-400 text-xs font-bold transition">載入檢核</button>
+              <a href="${tvUrl}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-[#0b0f14] hover:bg-gray-800 border border-gray-700 text-gray-200 text-xs font-bold transition">TV 圖表</a>
+              <button onclick="deleteWatchlist(${w.id})" class="px-3.5 py-2 rounded-xl bg-gray-800 hover:bg-red-900/40 text-gray-400 hover:text-red-400 text-xs font-bold transition">刪除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function loadWatchlistToCheck(id) {
+      const w = state.watchlist.find(x => x.id === id);
+      if (!w) return;
+      setMarket(w.market);
+      document.getElementById('inp-symbol').value = w.symbol;
+      document.getElementById('inp-entry-type').value = w.entryType;
+      document.getElementById('inp-boundary').value = w.boundary || '';
+      document.getElementById('inp-entry').value = w.entry || '';
+      document.getElementById('inp-stop').value = w.stop || '';
+      document.getElementById('inp-target1').value = w.target1 || '';
+      document.getElementById('inp-target2').value = w.target2 || '';
+      document.getElementById('inp-note').value = w.note || '';
+      recalculate();
+      switchTab('check');
+      showToast(`已載入 ${w.symbol} 至檢核表單`);
+    }
+
+    function deleteWatchlist(id) {
+      state.watchlist = state.watchlist.filter(x => x.id !== id);
+      localStorage.setItem(KEYS.WATCHLIST, JSON.stringify(state.watchlist));
+      renderWatchlist();
+      renderDashboard();
+      showToast('已刪除自選項目');
+    }
+
+    // =========================================================
+    // JOURNAL & DASHBOARD LOGIC
+    // =========================================================
+    function logTradeToJournal() {
+      const allYes = Object.values(state.checklist).every(Boolean);
+      if (!allYes || !state.calc.validRR) {
+        showToast('條件未齊備或賺賠比不足，禁止寫入日誌', 'error');
+        return;
+      }
+      const symbol = document.getElementById('inp-symbol').value.trim().toUpperCase();
+      if (!symbol) {
+        showToast('請輸入標的代號', 'warn');
+        return;
+      }
+      const trade = {
+        id: Date.now(),
+        date: new Date().toLocaleDateString('zh-TW'),
+        market: state.market,
+        symbol,
+        entry: document.getElementById('inp-entry').value,
+        stop: document.getElementById('inp-stop').value,
+        target1: document.getElementById('inp-target1').value,
+        target2: document.getElementById('inp-target2').value,
+        shares: state.calc.shares,
+        rr: state.calc.rr.toFixed(2),
+        status: '持有中'
+      };
+      state.journal.unshift(trade);
+      localStorage.setItem(KEYS.JOURNAL, JSON.stringify(state.journal));
+      renderJournal();
+      renderDashboard();
+      showToast(`已將 ${symbol} 寫入交易日誌`);
+      switchTab('journal');
+    }
+
+    function renderJournal() {
+      const list = document.getElementById('journal-list');
+      document.getElementById('journal-badge').textContent = `${state.journal.length} 筆`;
+
+      if (state.journal.length === 0) {
+        list.innerHTML = `<div class="bg-[#141a22] border border-gray-800 rounded-2xl p-8 text-center text-sm text-gray-500">目前尚無交易日誌紀錄。</div>`;
+        return;
+      }
+
+      list.innerHTML = state.journal.map(t => `
+        <div class="bg-[#141a22] border border-gray-800 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-xs px-2 py-0.5 rounded bg-[#0b0f14] border border-gray-700 text-gray-300 font-bold">${t.market === 'TW' ? '🇹🇼 台股' : '🇺🇸 美股'}</span>
+              <span class="text-base font-extrabold text-white">${escapeHtml(t.symbol)}</span>
+              <span class="text-xs font-bold text-emerald-400">${escapeHtml(t.shares)} 股</span>
+            </div>
+            <span class="text-[11px] text-gray-500">${escapeHtml(t.date)}</span>
+          </div>
+          <div class="grid grid-cols-4 gap-2 text-[11px] bg-[#0b0f14] rounded-xl p-2.5 border border-gray-800/80 text-center">
+            <div><div class="text-gray-500">進場</div><div class="font-bold text-white mt-0.5">${escapeHtml(t.entry)}</div></div>
+            <div><div class="text-gray-500">防守</div><div class="font-bold text-red-400 mt-0.5">${escapeHtml(t.stop)}</div></div>
+            <div><div class="text-gray-500">目標1</div><div class="font-bold text-emerald-400 mt-0.5">${escapeHtml(t.target1)}</div></div>
+            <div><div class="text-gray-500">賺賠比</div><div class="font-bold text-amber-400 mt-0.5">${escapeHtml(t.rr)}:1</div></div>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <select onchange="updateTradeStatus(${t.id}, this.value)" class="flex-1 bg-[#0b0f14] border border-gray-700 rounded-xl px-3 py-2 text-xs font-bold text-white outline-none focus:border-emerald-500">
+              <option value="持有中" ${t.status === '持有中' ? 'selected' : ''}>🟢 持有中（計 1R 風險）</option>
+              <option value="已出一半" ${t.status === '已出一半' ? 'selected' : ''}>🟡 已出一半（移防成本 0R）</option>
+              <option value="已平倉" ${t.status === '已平倉' ? 'selected' : ''}>⚪ 已平倉</option>
+            </select>
+            <button onclick="deleteTrade(${t.id})" class="px-3.5 py-2 rounded-xl bg-gray-800 hover:bg-red-900/40 text-gray-400 hover:text-red-400 text-xs font-bold transition">刪除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateTradeStatus(id, status) {
+      const t = state.journal.find(x => x.id === id);
+      if (t) {
+        t.status = status;
+        localStorage.setItem(KEYS.JOURNAL, JSON.stringify(state.journal));
+        renderDashboard();
+        showToast(`已更新狀態為「${status}」`);
+      }
+    }
+
+    function deleteTrade(id) {
+      state.journal = state.journal.filter(x => x.id !== id);
+      localStorage.setItem(KEYS.JOURNAL, JSON.stringify(state.journal));
+      renderJournal();
+      renderDashboard();
+      showToast('已刪除日誌紀錄');
+    }
+
+    // Dashboard & Widget Risk Calculation
+    function getRiskStats() {
+      const maxR = state.settings.maxR || 6;
+      const twUsed = state.journal.filter(t => t.market === 'TW' && t.status === '持有中').length;
+      const usUsed = state.journal.filter(t => t.market === 'US' && t.status === '持有中').length;
+      const twRemain = Math.max(0, maxR - twUsed);
+      const usRemain = Math.max(0, maxR - usUsed);
+      return { maxR, twUsed, usUsed, twRemain, usRemain };
+    }
+
+    function renderDashboard() {
+      const { maxR, twUsed, usUsed, twRemain, usRemain } = getRiskStats();
+      const activeTotal = state.journal.filter(t => t.status !== '已平倉').length;
+
+      document.getElementById('dash-active-count').textContent = activeTotal;
+      document.getElementById('dash-watch-count').textContent = state.watchlist.length;
+
+      // TW
+      document.getElementById('dash-tw-r-label').textContent = `已用 ${twUsed}R / 上限 ${maxR}R`;
+      document.getElementById('dash-tw-bar').style.width = `${(twRemain / maxR) * 100}%`;
+      document.getElementById('dash-tw-1r').textContent = `單筆 1R：NT$${state.settings.tw1R.toLocaleString()}`;
+      document.getElementById('dash-tw-remain').textContent = `剩餘可用：${twRemain}R (NT$${(twRemain * state.settings.tw1R).toLocaleString()})`;
+
+      // US
+      document.getElementById('dash-us-r-label').textContent = `已用 ${usUsed}R / 上限 ${maxR}R`;
+      document.getElementById('dash-us-bar').style.width = `${(usRemain / maxR) * 100}%`;
+      document.getElementById('dash-us-1r').textContent = `單筆 1R：US$${state.settings.us1R.toLocaleString()}`;
+      document.getElementById('dash-us-remain').textContent = `剩餘可用：${usRemain}R (US$${(usRemain * state.settings.us1R).toLocaleString()})`;
+    }
+
+    function renderWidgetView() {
+      const { maxR, twRemain, usRemain } = getRiskStats();
+      document.getElementById('w-tw-r-text').textContent = `${twRemain}R / ${maxR}R`;
+      document.getElementById('w-tw-r-bar').style.width = `${(twRemain / maxR) * 100}%`;
+      document.getElementById('w-tw-amt').textContent = `1R = NT$${state.settings.tw1R.toLocaleString()}`;
+
+      document.getElementById('w-us-r-text').textContent = `${usRemain}R / ${maxR}R`;
+      document.getElementById('w-us-r-bar').style.width = `${(usRemain / maxR) * 100}%`;
+      document.getElementById('w-us-amt').textContent = `1R = US$${state.settings.us1R.toLocaleString()}`;
+
+      document.getElementById('w-watch-count').textContent = `${state.watchlist.length} 檔`;
+      const container = document.getElementById('w-watchlist-container');
+      if (state.watchlist.length === 0) {
+        container.innerHTML = `<div class="text-xs text-gray-500 text-center py-4 bg-[#0b0f14] rounded-xl border border-gray-800/60">目前無自選等待劇本</div>`;
+      } else {
+        container.innerHTML = state.watchlist.slice(0, 5).map(w => `
+          <div class="bg-[#0b0f14] border border-gray-800/80 rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-extrabold text-white">${escapeHtml(w.symbol)}</span>
+                <span class="text-[10px] text-amber-400">${escapeHtml(w.entryType)}</span>
+                ${w.lastPrice != null ? `<span class="text-[10px] text-gray-300 font-bold">現 ${Number(w.lastPrice).toFixed(2)}</span>` : ''}
+              </div>
+              <div class="text-[11px] text-gray-400 truncate mt-0.5">${escapeHtml(w.note)}</div>
+            </div>
+            <div class="text-right shrink-0 text-[11px]">
+              <div class="text-emerald-400 font-bold">進 ${escapeHtml(w.entry || '--')}</div>
+              <div class="text-red-400">守 ${escapeHtml(w.stop || '--')}</div>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    // =========================================================
+    // SETTINGS, JSON BACKUP & API KEY MANAGEMENT
+    // =========================================================
+    function renderSettingsUI() {
+      document.getElementById('set-tw-1r').value = state.settings.tw1R;
+      document.getElementById('set-us-1r').value = state.settings.us1R;
+      document.getElementById('set-max-r').value = state.settings.maxR;
+
+      const key = localStorage.getItem(KEYS.API_KEY) || '';
+      document.getElementById('inp-api-key').value = key;
+      const badge = document.getElementById('api-status-badge');
+      if (key) {
+        badge.textContent = '已設定';
+        badge.className = 'text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold';
+      } else {
+        badge.textContent = '未設定';
+        badge.className = 'text-[11px] px-2 py-0.5 rounded-md bg-gray-800 text-gray-400 font-medium';
+      }
+    }
+
+    function saveSettings() {
+      const tw1R = Math.max(100, parseFloat(document.getElementById('set-tw-1r').value) || 3000);
+      const us1R = Math.max(10, parseFloat(document.getElementById('set-us-1r').value) || 100);
+      const maxR = Math.max(1, parseInt(document.getElementById('set-max-r').value, 10) || 6);
+      state.settings = { tw1R, us1R, maxR };
+      localStorage.setItem(KEYS.SETTINGS, JSON.stringify(state.settings));
+      recalculate();
+      renderDashboard();
+      showToast('已儲存風控參數');
+    }
+
+    function saveApiKey() {
+      const key = document.getElementById('inp-api-key').value.trim();
+      if (!key) {
+        showToast('請輸入有效的 Gemini API Key', 'warn');
+        return;
+      }
+      localStorage.setItem(KEYS.API_KEY, key);
+      renderSettingsUI();
+      showToast('已儲存 API Key');
+    }
+
+    function clearApiKey() {
+      localStorage.removeItem(KEYS.API_KEY);
+      document.getElementById('inp-api-key').value = '';
+      renderSettingsUI();
+      showToast('已清除 API Key');
+    }
+
+    // Export Backup JSON (strictly excludes Gemini API Key by default)
+    function exportBackupJson() {
+      const backupPayload = {
+        app: 'naked-k-trading-system',
+        version: '2.1',
+        exportedAt: new Date().toISOString(),
+        includesApiKey: false,
+        note: '基於安全原則，此備份檔不包含 Gemini API Key。',
+        data: {
+          settings: state.settings,
+          watchlist: state.watchlist,
+          journal: state.journal
+        }
+      };
+
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const d = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      a.href = url;
+      a.download = `naked-k-v21-backup-${d}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已匯出備份 JSON（不含 Gemini API Key）');
+    }
+
+    // Import Backup JSON (preserves existing Gemini API Key untouched)
+    function importBackupJson(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const src = parsed?.data || parsed;
+          if (!src || (typeof src.settings !== 'object' && !Array.isArray(src.watchlist) && !Array.isArray(src.journal))) {
+            throw new Error('備份檔格式不正確');
+          }
+
+          if (src.settings && typeof src.settings === 'object') {
+            state.settings = {
+              tw1R: Math.max(100, Number(src.settings.tw1R) || 3000),
+              us1R: Math.max(10, Number(src.settings.us1R) || 100),
+              maxR: Math.max(1, parseInt(src.settings.maxR, 10) || 6)
+            };
+            localStorage.setItem(KEYS.SETTINGS, JSON.stringify(state.settings));
+          }
+          if (Array.isArray(src.watchlist)) {
+            state.watchlist = src.watchlist;
+            localStorage.setItem(KEYS.WATCHLIST, JSON.stringify(state.watchlist));
+          }
+          if (Array.isArray(src.journal)) {
+            state.journal = src.journal;
+            localStorage.setItem(KEYS.JOURNAL, JSON.stringify(state.journal));
+          }
+
+          renderSettingsUI();
+          recalculate();
+          renderWatchlist();
+          renderJournal();
+          renderDashboard();
+          renderWidgetView();
+          showToast(`匯入成功：自選 ${state.watchlist.length} 檔、日誌 ${state.journal.length} 筆（API Key 維持不變）`);
+        } catch (err) {
+          showToast(`匯入失敗：${err.message}`, 'error');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    // Download Standalone index.html
+    function downloadStandaloneHtml() {
+      const clonedDoc = document.documentElement.cloneNode(true);
+      // Clean transient runtime values before exporting static copy
+      const apiInput = clonedDoc.querySelector('#inp-api-key');
+      if (apiInput) apiInput.setAttribute('value', '');
+      const htmlContent = '<!DOCTYPE html>\n' + clonedDoc.outerHTML;
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已下載獨立 index.html');
+    }
+  </script>
+
+</body>
+</html>
