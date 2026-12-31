@@ -1,34 +1,34 @@
 {
-  "updated_at_tw": "2026-12-31 10:52:14 (UTC+8)",
+  "updated_at_tw": "2026-12-31 22:58:05 (UTC+8)",
   "quotes_count": 5788,
   "files": {
     "screener_US_mode_a.json": {
       "market": "US",
       "mode": "mode_a",
       "source": "tradingview",
-      "returned": 300,
-      "total_matched": 452
+      "returned": 1,
+      "total_matched": 1
     },
     "screener_US_mode_b.json": {
       "market": "US",
       "mode": "mode_b",
       "source": "tradingview",
-      "returned": 135,
-      "total_matched": 135
+      "returned": 1,
+      "total_matched": 1
     },
     "screener_TW_mode_a.json": {
       "market": "TW",
       "mode": "mode_a",
       "source": "tradingview",
-      "returned": 55,
-      "total_matched": 55
+      "returned": 112,
+      "total_matched": 112
     },
     "screener_TW_mode_b.json": {
       "market": "TW",
       "mode": "mode_b",
       "source": "tradingview",
-      "returned": 50,
-      "total_matched": 50
+      "returned": 229,
+      "total_matched": 229
     }
   }
 }
