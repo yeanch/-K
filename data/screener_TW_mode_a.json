@@ -9,7 +9,7 @@
   "volume_unit": "張",
   "total_matched": 112,
   "returned": 112,
-  "updated_at": "2026-12-31 14:58:05",
+  "updated_at": "2027-01-01 02:58:27",
   "results": [
     {
       "symbol": "3014",
@@ -2925,5 +2925,5 @@
     }
   ],
   "static_snapshot": true,
-  "generated_at_tw": "2026-12-31 22:58:05 (UTC+8)"
+  "generated_at_tw": "2027-01-01 10:58:26 (UTC+8)"
 }
