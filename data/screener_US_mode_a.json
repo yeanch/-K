@@ -9,7 +9,7 @@
   "volume_unit": "股",
   "total_matched": 443,
   "returned": 300,
-  "updated_at": "2027-01-01 15:27:56",
+  "updated_at": "2027-01-02 02:47:42",
   "results": [
     {
       "symbol": "KNSA",
@@ -2543,10 +2543,10 @@
       "close": 269.57,
       "change_pct": -0.93,
       "rel_vol": 0.9,
-      "volume_shares": 8293565,
+      "volume_shares": 8293495,
       "volume_lots": null,
       "volume_unit": "股",
-      "turnover_val": 2235.7,
+      "turnover_val": 2235.68,
       "turnover_unit": "M USD",
       "market_cap": 277817921585.0,
       "market_cap_yi": 2778.18,
@@ -3453,10 +3453,10 @@
       "close": 1090.22,
       "change_pct": -2.67,
       "rel_vol": 0.81,
-      "volume_shares": 268476,
+      "volume_shares": 268488,
       "volume_lots": null,
       "volume_unit": "股",
-      "turnover_val": 292.7,
+      "turnover_val": 292.71,
       "turnover_unit": "M USD",
       "market_cap": 67502704728.0,
       "market_cap_yi": 675.03,
@@ -7813,5 +7813,5 @@
     }
   ],
   "static_snapshot": true,
-  "generated_at_tw": "2027-01-01 23:27:56 (UTC+8)"
+  "generated_at_tw": "2027-01-02 10:47:42 (UTC+8)"
 }

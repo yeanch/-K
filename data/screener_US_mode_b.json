@@ -9,7 +9,7 @@
   "volume_unit": "股",
   "total_matched": 103,
   "returned": 103,
-  "updated_at": "2027-01-01 15:27:56",
+  "updated_at": "2027-01-02 02:47:43",
   "results": [
     {
       "symbol": "FCX",
@@ -749,7 +749,7 @@
       "close": 12.71,
       "change_pct": -0.16,
       "rel_vol": 1.01,
-      "volume_shares": 29565373,
+      "volume_shares": 29565371,
       "volume_lots": null,
       "volume_unit": "股",
       "turnover_val": 375.78,
@@ -2543,7 +2543,7 @@
       "close": 599.93,
       "change_pct": -1.1,
       "rel_vol": 0.67,
-      "volume_shares": 2426303,
+      "volume_shares": 2426294,
       "volume_lots": null,
       "volume_unit": "股",
       "turnover_val": 1455.61,
@@ -2691,5 +2691,5 @@
     }
   ],
   "static_snapshot": true,
-  "generated_at_tw": "2027-01-01 23:27:56 (UTC+8)"
+  "generated_at_tw": "2027-01-02 10:47:42 (UTC+8)"
 }
